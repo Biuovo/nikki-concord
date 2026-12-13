@@ -3164,7 +3164,7 @@ index b11075d5..4250885b 100644
  pub struct MemoryStats {
      pub rss: u64,
 diff --git a/crates/engine/tests/e2e.rs b/crates/engine/tests/e2e.rs
-index b6360974..12b4941b 100644
+index b6360974..97b59bdd 100644
 --- a/crates/engine/tests/e2e.rs
 +++ b/crates/engine/tests/e2e.rs
 @@ -16,6 +16,7 @@ use concord_engine::{
@@ -3328,7 +3328,7 @@ index b6360974..12b4941b 100644
  #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
  async fn a_rule_provider_update_and_side_load_from_a_caller_are_reported() {
      let rig = Rig::new();
-@@ -2276,3 +2386,63 @@ impl TestDelay for Engine {
+@@ -2276,3 +2386,70 @@ impl TestDelay for Engine {
              .await
      }
  }
@@ -3363,7 +3363,8 @@ index b6360974..12b4941b 100644
 +        });
 +        timeout(PATIENCE, publishing).await.unwrap().unwrap();
 +        refresh.abort();
-+        assert!(refresh.await.unwrap_err().is_cancelled());
++        // The route callback runs in the publishing task. Let the current poll finish
++        // before joining it: an abort cannot interrupt the synchronous commit.
 +        let phases_while_paused = rig.events.phases("tested");
 +        let second = rig
 +            .engine
@@ -3371,6 +3372,7 @@ index b6360974..12b4941b 100644
 +            .side_load("tested", new.to_owned())
 +            .now_or_never();
 +        release.send(()).unwrap();
++        timeout(PATIENCE, refresh).await.unwrap().unwrap().unwrap();
 +
 +        assert_eq!(std::fs::read_to_string(path).unwrap(), new);
 +        assert_eq!(phases_while_paused.len(), 3, "{phases_while_paused:?}");
@@ -3378,17 +3380,22 @@ index b6360974..12b4941b 100644
 +            second,
 +            Some(Err(Failure::ProviderUpdating { .. }))
 +        ));
-+        let expected = [
++        let mut expected = vec![
 +            ResourcePhase::Updating,
 +            ResourcePhase::Updated,
 +            ResourcePhase::Updating,
 +            ResourcePhase::Updated,
 +        ];
-+        assert!(
-+            eventually(|| rig.events.phases("tested") == expected).await,
-+            "{:?}",
-+            rig.events.phases("tested")
-+        );
++        assert_eq!(rig.events.phases("tested"), expected);
++
++        // The claim must be free again and the published digest must be current.
++        rig.engine
++            .providers()
++            .side_load("tested", new.to_owned())
++            .await
++            .unwrap();
++        expected.extend([ResourcePhase::Updating, ResourcePhase::Unchanged]);
++        assert_eq!(rig.events.phases("tested"), expected);
 +        rig.engine.shutdown().await;
 +    }
 +}
@@ -6929,7 +6936,7 @@ index 1bb4a6da..014b9290 100644
              let mut wire = vec![0; if mux { 21 } else { 5 }];
              far.read_exact(&mut wire).await.unwrap();
 diff --git a/crates/transport/src/h2io/drive.rs b/crates/transport/src/h2io/drive.rs
-index 1b52ca9c..4f8c64dd 100644
+index 1b52ca9c..6d73eacd 100644
 --- a/crates/transport/src/h2io/drive.rs
 +++ b/crates/transport/src/h2io/drive.rs
 @@ -14,7 +14,7 @@ use tokio::time::Instant;
@@ -6952,6 +6959,19 @@ index 1b52ca9c..4f8c64dd 100644
          }
          if activity.closing.load(Ordering::Relaxed) {
              return;
+@@ -200,7 +201,11 @@ async fn drive_checked(conn: h2::client::SplitConnection<BoxRead, Bytes>, activi
+         let Some(pings) = pings.as_mut() else {
+             continue;
+         };
+-        let ping = pings.ping(h2::Ping::opaque());
++        // Queue the preflight before polling the connection can flush request headers.
++        if pings.send_ping(h2::Ping::opaque()).is_err() {
++            return;
++        }
++        let ping = std::future::poll_fn(|cx| pings.poll_pong(cx));
+         tokio::pin!(ping);
+         // Chromium's CheckPingStatus: the session is dead once nothing has been read for the hung
+         // interval, or since the previous check; streams opening meanwhile do not move the deadline.
 diff --git a/crates/transport/src/h2io/tests.rs b/crates/transport/src/h2io/tests.rs
 index 205df54a..8c15a615 100644
 --- a/crates/transport/src/h2io/tests.rs
