@@ -10,6 +10,14 @@ runtime=${NIKKIC_RUNTIME:-/var/run/nikkic}
 restart_marker=$runtime/upgrade-restart
 socket=$runtime/health/status.sock
 
+# These probes are plain HTTP over a local Unix socket and need no TLS engine.
+# Do not pay for (or wait on) the system OpenSSL engines in each short-lived curl.
+# This assignment is scoped to health.sh and the curl children it starts; it does
+# not change the system OpenSSL configuration or the DevCrypto AES acceleration
+# used by other applications.
+OPENSSL_CONF=/dev/null
+export OPENSSL_CONF
+
 listener_health() {
     curl --noproxy '*' --silent --fail --max-time 1 --unix-socket "$socket" "http://localhost/health${1:-}"
 }
