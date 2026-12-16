@@ -1,0 +1,200 @@
+name: Build OpenWrt APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag for the AArch64 APK
+        required: true
+        default: v0.1.0-r53
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out Nikki Concord
+        uses: actions/checkout@v4
+
+      - name: Check out patched Concord upstream
+        uses: actions/checkout@v4
+        with:
+          repository: concord-net/concord
+          ref: 62ba5f98e7de41dc517dc0166fa4b15f241a26c4
+          path: concord-upstream
+
+      - name: Install build dependencies
+        run: |
+          # The hosted image carries a Microsoft repo that can return 403; none
+          # of the packages needed here come from it.
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build nasm libclang-dev qemu-user-static
+
+      - name: Apply Nikki Concord patches
+        run: |
+          cd concord-upstream
+          git apply ../core/concord.patch
+          git apply ../core/concord-openwrt-controller.patch
+
+      - name: Install Rust 1.100.0
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target aarch64-unknown-linux-musl
+          rustup default 1.100.0
+          rustc --version
+          cargo --version
+
+      - name: Install Zig, cross compilers, and po2lmo
+        run: |
+          TOOLS="$RUNNER_TEMP/tools"
+          mkdir -p "$TOOLS/bin" "$RUNNER_TEMP/po2lmo/lib" build
+          curl -fsSL https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz -o "$RUNNER_TEMP/zig.tar.xz"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$TOOLS"
+          ln -sfn "$TOOLS/zig-x86_64-linux-0.17.1" "$TOOLS/zig"
+          ln -sfn "$TOOLS/zig/zig" "$TOOLS/bin/zig"
+
+          cat > "$TOOLS/bin/zig-cc" <<'EOF'
+          #!/usr/bin/env bash
+          args=()
+          for arg in "$@"; do
+            [[ "$arg" == *--fix-cortex-a53-843419* ]] && continue
+            args+=("$arg")
+          done
+          exec zig cc "${args[@]}" --target=aarch64-linux-musl
+          EOF
+          cat > "$TOOLS/bin/zig-cxx" <<'EOF'
+          #!/usr/bin/env bash
+          args=()
+          for arg in "$@"; do
+            [[ "$arg" == *--fix-cortex-a53-843419* ]] && continue
+            args+=("$arg")
+          done
+          exec zig c++ "${args[@]}" --target=aarch64-linux-musl
+          EOF
+          chmod +x "$TOOLS/bin/zig-cc" "$TOOLS/bin/zig-cxx"
+
+          LUCI=https://raw.githubusercontent.com/openwrt/luci/master/modules/luci-base/src
+          curl -fsSL "$LUCI/po2lmo.c" -o "$RUNNER_TEMP/po2lmo/po2lmo.c"
+          curl -fsSL "$LUCI/lib/lmo.c" -o "$RUNNER_TEMP/po2lmo/lib/lmo.c"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          root = Path(os.environ["RUNNER_TEMP"]) / "po2lmo"
+          (root / "lib/lmo.h").write_text("""#ifndef BUILD_ONLY_LMO_H
+          #define BUILD_ONLY_LMO_H
+          #include <stdint.h>
+          #include <stddef.h>
+          #include <stdio.h>
+          #include <stdlib.h>
+          #include <string.h>
+          #include <unistd.h>
+          #define sfh_get16(d) ((((uint32_t)(((const uint8_t *)(d))[1])) << 8) +(uint32_t)(((const uint8_t *)(d))[0]))
+          struct lmo_entry { uint32_t key_id; uint32_t val_id; uint32_t offset; uint32_t length; } __attribute__((packed));
+          typedef struct lmo_entry lmo_entry_t;
+          uint32_t sfh_hash(const char *data, size_t len, uint32_t init);
+          #endif
+          """, encoding="utf-8")
+          source = (root / "lib/lmo.c").read_text(encoding="utf-8")
+          start = source.index("uint32_t sfh_hash(")
+          end = source.index("\n}\n", start) + 3
+          (root / "sfh.c").write_text('#include "lib/lmo.h"\n' + source[start:end], encoding="utf-8")
+          PY
+          cc -O2 -I"$RUNNER_TEMP/po2lmo" "$RUNNER_TEMP/po2lmo/po2lmo.c" "$RUNNER_TEMP/po2lmo/sfh.c" -o build/po2lmo
+
+          {
+            echo "TOOLS=$TOOLS"
+            echo "PATH=$TOOLS/bin:$GITHUB_WORKSPACE/build:$PATH"
+            echo "ZIG_GLOBAL_CACHE_DIR=$RUNNER_TEMP/zig-global-cache"
+            echo "ZIG_LOCAL_CACHE_DIR=$RUNNER_TEMP/zig-local-cache"
+            echo "CC_aarch64_unknown_linux_musl=$TOOLS/bin/zig-cc"
+            echo "CXX_aarch64_unknown_linux_musl=$TOOLS/bin/zig-cxx"
+            echo "AR_aarch64_unknown_linux_musl=ar"
+            echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=$TOOLS/bin/zig-cc"
+            echo "CMAKE_GENERATOR=Ninja"
+            echo "JEMALLOC_SYS_WITH_LG_PAGE=12"
+            echo "BINDGEN_EXTRA_CLANG_ARGS=--target=aarch64-linux-musl -I$TOOLS/zig/lib/libc/include/aarch64-linux-musl -I$TOOLS/zig/lib/libc/include/generic-musl -I$TOOLS/zig/lib/include"
+          } >> "$GITHUB_ENV"
+
+      - name: Build Concord core (AArch64 musl, jemalloc, 4 KiB pages)
+        working-directory: concord-upstream
+        run: |
+          # Zig supplies the musl CRT/libc and C++ runtime; keep Rust's
+          # self-contained CRT out so _start is not defined twice. Remap
+          # build-host prefixes so pack.py's host-path gate accepts the ELF.
+          # The last matching Rust prefix wins, so keep these shortest-to-longest.
+          export RUSTFLAGS="-C link-self-contained=no --remap-path-prefix=$HOME=/runnerhome --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup --remap-path-prefix=$RUNNER_TEMP=/tmpbuild --remap-path-prefix=$GITHUB_WORKSPACE=/build"
+          export CFLAGS_aarch64_unknown_linux_musl="-ffile-prefix-map=$HOME=/runnerhome -ffile-prefix-map=$GITHUB_WORKSPACE=/build -ffile-prefix-map=$RUNNER_TEMP=/tmpbuild"
+          export CXXFLAGS_aarch64_unknown_linux_musl="$CFLAGS_aarch64_unknown_linux_musl"
+          cargo build --locked --release --target aarch64-unknown-linux-musl \
+            -p concord-desktop --bin concord --features jemalloc
+          BIN=target/aarch64-unknown-linux-musl/release/concord
+          file "$BIN"
+          readelf -h "$BIN" | grep -E 'Class:|Data:|Type:|Machine:'
+          readelf -h "$BIN" | grep -q 'Machine:.*AArch64'
+          # The static guest runs under QEMU on the Ubuntu runner. This exercises
+          # the OpenWrt-only CLI path and the patched controller parser.
+          printf '%s\n' '{"Listen":"","TLSListen":"","Certificate":"","Key":"","Secret":"","DashboardURL":"","DashboardName":"dashboard","Home":"/tmp","DashboardRoot":"/tmp/dashboard","StoreSelected":false}' > "$RUNNER_TEMP/controller.json"
+          qemu-aarch64-static "$BIN" --check-openwrt-controller "$RUNNER_TEMP/controller.json"
+          gzip -9 -c "$BIN" > "$GITHUB_WORKSPACE/build/concord.gz"
+          cp "$BIN" "$GITHUB_WORKSPACE/build/concord"
+
+      - name: Upload compiled core binary for diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: concord-aarch64-compiled-core
+          path: build/concord
+          if-no-files-found: error
+
+      - name: Stage root filesystem and package APK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          b = Path("build/concord").read_bytes()
+          home = os.fsencode(Path.home()) + b"/"
+          print("HOME prefix matches:", b.count(home))
+          for needle in (home, b"/home/", b"/root/.cargo/", b"/root/.rustup/", b"/_temp/tools/", b"/.cargo/", b"/.rustup/"):
+              start = 0
+              for _ in range(4):
+                  i = b.find(needle, start)
+                  if i < 0:
+                      break
+                  print("MATCH", needle, ":", b[max(0, i - 48):i + len(needle) + 120].decode("utf-8", "backslashreplace").replace("\n", "\\n"))
+                  start = i + len(needle)
+          PY
+          python3 build-root.py build/root --cpu aarch64 --core build/concord.gz
+          python3 pack.py build/root build/luci-app-nikki-concord-0.1.0-r53_aarch64_cortex-a53.apk
+          sha256sum build/*.apk build/concord.gz > build/SHA256SUMS
+          cat build/SHA256SUMS
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: luci-app-nikki-concord-0.1.0-r53-aarch64
+          path: |
+            build/luci-app-nikki-concord-0.1.0-r53_aarch64_cortex-a53.apk
+            build/concord
+            build/concord.gz
+            build/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+        run: |
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
+              --title "Nikki Concord $RELEASE_TAG" \
+              --notes "Unsigned AArch64 musl APK for OpenWrt 25.12+. Built with the Nikki Concord patches on Concord 62ba5f98, jemalloc, and 4 KiB page tuning. Test on your router before regular use."
+          gh release upload "$RELEASE_TAG" \
+            build/luci-app-nikki-concord-0.1.0-r53_aarch64_cortex-a53.apk \
+            build/concord.gz build/SHA256SUMS --clobber
