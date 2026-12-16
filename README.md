@@ -55,7 +55,7 @@
 
 ## 注意事项
 
-完整协议与字段差异见 [Concord 上游兼容性说明](https://github.com/concord-net/concord/blob/b7828ab388e230a3cb85219d937a35a52be93cb7/docs/compatibility.md)。
+完整协议与字段差异见 [Concord 上游兼容性说明](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/docs/compatibility.md)。
 
 - **Tailscale 网络（`mesh.tailscale`）**：新旧 LuCI 均可在「代理配置 → Tailscale」下载并启用组件。组件独立下载，安装包保持同一包型。服务运行时切换开关会重启。启用时会在 Concord 启动阶段加载已校验的库，并在 YAML 中通过 `mesh.tailscale`（设置 `enable: true`）加入 Tailnet（已按 Concord 上游切换为 `mesh.tailscale`，不再使用旧版 `proxies: type: tailscale`）。升级后如果组件校验值变化，需在同一设置里重新下载。以 musl C 编译器和 `CONCORD_TSNET_MUSL=1 crates/tsnet/go/build.sh` 构建组件（需匹配 `crates/tsnet/go/go.mod` 指定的 Go 版本），使用加上 `--features jemalloc` 的动态 musl 核心（交叉编译 `aarch64` 须同时设置 `JEMALLOC_SYS_WITH_LG_PAGE=12` 以匹配 OpenWrt 4 KiB 页）并以 `CONCORD_TSNET_SHA256` 固定组件校验值，使用 `build-root.py --tsnet <library> --tsnet-assets <directory> --release-version <version>` 生成下载文件和包内清单。把下载文件与普通安装包放在同一 GitHub Release。
 - **绕过大陆 IP**：新旧 LuCI 均在「代理配置 → 绕过」显示 CNIP 和 CNIPv6 来源，可按路由器本地时间设定每日更新。两份规则来自同一清单，分别按地址族载入。
