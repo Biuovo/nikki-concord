@@ -171,16 +171,16 @@ jobs:
                   start = i + len(needle)
           PY
           python3 build-root.py build/root --cpu aarch64 --core build/concord.gz
-          python3 pack.py build/root build/luci-app-nikki-concord-0.1.0-r53_aarch64_cortex-a53.apk
+          python3 pack.py build/root build/luci-app-nikki-concord-0.1.0-r53_aarch64_generic.apk
           sha256sum build/*.apk build/concord.gz > build/SHA256SUMS
           cat build/SHA256SUMS
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: luci-app-nikki-concord-0.1.0-r53-aarch64
+          name: luci-app-nikki-concord-0.1.0-r53-aarch64-generic
           path: |
-            build/luci-app-nikki-concord-0.1.0-r53_aarch64_cortex-a53.apk
+            build/luci-app-nikki-concord-0.1.0-r53_aarch64_generic.apk
             build/concord
             build/concord.gz
             build/SHA256SUMS
@@ -196,5 +196,5 @@ jobs:
               --title "Nikki Concord $RELEASE_TAG" \
               --notes "Unsigned AArch64 musl APK for OpenWrt 25.12+. Built with the Nikki Concord patches on Concord 62ba5f98, jemalloc, and 4 KiB page tuning. Test on your router before regular use."
           gh release upload "$RELEASE_TAG" \
-            build/luci-app-nikki-concord-0.1.0-r53_aarch64_cortex-a53.apk \
+            build/luci-app-nikki-concord-0.1.0-r53_aarch64_generic.apk \
             build/concord.gz build/SHA256SUMS --clobber
