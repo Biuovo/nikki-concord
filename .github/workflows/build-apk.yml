@@ -6,7 +6,7 @@ on:
       release_tag:
         description: Release tag for the AArch64 APK
         required: true
-        default: v0.1.0-r54
+        default: v0.1.0-r55
         type: string
   push:
     tags:
@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: concord-net/concord
-          ref: 62ba5f98e7de41dc517dc0166fa4b15f241a26c4
+          ref: 3eb1c48768551095ed85057169bfd1ab760c0261
           path: concord-upstream
 
       - name: Install build dependencies
@@ -171,18 +171,21 @@ jobs:
                   start = i + len(needle)
           PY
           python3 build-root.py build/root --cpu aarch64 --core build/concord.gz
-          python3 pack.py build/root build/luci-app-nikki-concord-0.1.0-r54_aarch64_generic.apk
-          sha256sum build/*.apk build/concord.gz > build/SHA256SUMS
+          python3 pack.py build/root build/luci-app-nikki-concord-0.1.0-r55_aarch64_generic.apk
+          cp core/mihomo-concord-wrapper.sh build/mihomo-concord-wrapper.sh
+          chmod 755 build/mihomo-concord-wrapper.sh
+          sha256sum build/*.apk build/concord build/concord.gz build/mihomo-concord-wrapper.sh > build/SHA256SUMS
           cat build/SHA256SUMS
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: luci-app-nikki-concord-0.1.0-r54-aarch64-generic
+          name: luci-app-nikki-concord-0.1.0-r55-aarch64-generic
           path: |
-            build/luci-app-nikki-concord-0.1.0-r54_aarch64_generic.apk
+            build/luci-app-nikki-concord-0.1.0-r55_aarch64_generic.apk
             build/concord
             build/concord.gz
+            build/mihomo-concord-wrapper.sh
             build/SHA256SUMS
           if-no-files-found: error
 
@@ -194,7 +197,8 @@ jobs:
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
             gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
               --title "Nikki Concord $RELEASE_TAG" \
-              --notes "Unsigned AArch64 generic APK for OpenWrt 25.12+. Built with the Nikki Concord patches on Concord 62ba5f98, jemalloc, and 4 KiB page tuning. r54 skips loading system OpenSSL engines only for the plain-HTTP Unix-socket health probes, so the LuCI page opens promptly without disabling DevCrypto/AES acceleration for other programs. Test on your router before regular use."
+              --notes "Unsigned AArch64 generic build for OpenWrt 25.12+. r55 follows upstream Concord main at 3eb1c48 (including desktop-Linux auto-redirect support, EasyTier, Tailscale 1.106.3 and protocol/TUN fixes) with refreshed Nikki and OpenWrt controller patches, jemalloc and 4 KiB page tuning. The APK retains r54's scoped OpenSSL fix for its plain-HTTP health probes. Also attached are the raw core (concord), its gzip form and mihomo-concord-wrapper.sh for the experimental original-Nikki launcher described in the release asset notes. Test on your router with local recovery available before regular use."
           gh release upload "$RELEASE_TAG" \
-            build/luci-app-nikki-concord-0.1.0-r54_aarch64_generic.apk \
-            build/concord.gz build/SHA256SUMS --clobber
+            build/luci-app-nikki-concord-0.1.0-r55_aarch64_generic.apk \
+            build/concord build/concord.gz build/mihomo-concord-wrapper.sh \
+            build/SHA256SUMS --clobber
