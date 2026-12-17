@@ -3820,7 +3820,7 @@ index 340dfb9..b5dc46d 100644
          "the Tailscale library {name} was not found ({cause}); a tailscale node needs it next to Concord"
      )]
 diff --git a/crates/tsnet/src/lib.rs b/crates/tsnet/src/lib.rs
-index 9536b5c..29583b1 100644
+index 9536b5c..e02caf7 100644
 --- a/crates/tsnet/src/lib.rs
 +++ b/crates/tsnet/src/lib.rs
 @@ -136,11 +136,14 @@ const SPEC: concord_dylib::Spec = concord_dylib::Spec {
@@ -3881,7 +3881,7 @@ index 9536b5c..29583b1 100644
 +                    };
 +                    match opened {
 +                        Ok(concord_dylib::Opened::Loaded(lib)) => {
-+                            Some(kept_on_error(lib, Library::bind).map(|(fns, lib)| {
++                            Some(kept_on_error(lib, |lib| Library::bind(lib)).map(|(fns, lib)| {
 +                                fns.into_library(lib)
 +                            }))
 +                        }
