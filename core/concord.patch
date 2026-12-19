@@ -1,5 +1,5 @@
 diff --git a/.agents/benchmarking.md b/.agents/benchmarking.md
-index 7ced5af..1a0b3fb 100644
+index 7ced5af8..1a0b3fb1 100644
 --- a/.agents/benchmarking.md
 +++ b/.agents/benchmarking.md
 @@ -320,7 +320,8 @@ behavior. A first-byte timeout error reports `connect_ms`, ready flow count and
@@ -13,7 +13,7 @@ index 7ced5af..1a0b3fb 100644
  The `mitm-*` cases are tiers of Concord's MITM, all DIRECT, for Concord cores only (mihomo has no MITM): `mitm-off`
  (no section), `mitm-pass` (on, the origin not listed), `mitm` (the origin decrypted, no rule acting on requests),
 diff --git a/Cargo.lock b/Cargo.lock
-index 1e43705..b5960d2 100644
+index 1e43705b..b5960d23 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -5098,8 +5098,6 @@ dependencies = [
@@ -26,7 +26,7 @@ index 1e43705..b5960d2 100644
   "argon2",
   "bcrypt-pbkdf",
 diff --git a/Cargo.toml b/Cargo.toml
-index 6832374..c163938 100644
+index 68323749..c1639388 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -37,7 +37,7 @@ members = [
@@ -47,7 +47,7 @@ index 6832374..c163938 100644
  tokio = { path = "vendor/tokio" }
  
 diff --git a/bins/desktop/src/check.rs b/bins/desktop/src/check.rs
-index bf8d3f3..724811d 100644
+index bf8d3f32..724811d5 100644
 --- a/bins/desktop/src/check.rs
 +++ b/bins/desktop/src/check.rs
 @@ -1,14 +1,15 @@
@@ -115,7 +115,7 @@ index bf8d3f3..724811d 100644
              })
          );
 diff --git a/bins/desktop/src/standalone.rs b/bins/desktop/src/standalone.rs
-index 1a373c5..f9f4adc 100644
+index 1a373c5d..f9f4adcf 100644
 --- a/bins/desktop/src/standalone.rs
 +++ b/bins/desktop/src/standalone.rs
 @@ -22,6 +22,7 @@ Usage: concord run [-c <file>] [-d <directory>] [options]
@@ -311,7 +311,7 @@ index 1a373c5..f9f4adc 100644
      fn help_wins_and_unknown_or_dangling_arguments_are_refused() {
          assert_eq!(parse_args(&["-c", "a.yaml", "-h"]), Ok(Command::Help));
 diff --git a/bins/desktop/tests/controller.rs b/bins/desktop/tests/controller.rs
-index 7b1394b..ca32c23 100644
+index 7b1394b1..ca32c23e 100644
 --- a/bins/desktop/tests/controller.rs
 +++ b/bins/desktop/tests/controller.rs
 @@ -191,19 +191,21 @@ fn compare(path: &str, theirs: &Value, ours: &Value, out: &mut Vec<String>) {
@@ -349,7 +349,7 @@ index 7b1394b..ca32c23 100644
              differences.push(format!(
                  "{path}: status mihomo {their_status} Concord {our_status}"
 diff --git a/bins/desktop/tests/standalone.rs b/bins/desktop/tests/standalone.rs
-index dfa88f1..90c482a 100644
+index dfa88f1a..90c482a4 100644
 --- a/bins/desktop/tests/standalone.rs
 +++ b/bins/desktop/tests/standalone.rs
 @@ -34,13 +34,13 @@ fn serve_once(listener: TcpListener) -> std::thread::JoinHandle<()> {
@@ -514,7 +514,7 @@ index dfa88f1..90c482a 100644
 +    assert!(status.success(), "{output}");
 +}
 diff --git a/crates/api/src/control.rs b/crates/api/src/control.rs
-index 1679b25..88e5c5f 100644
+index 1679b251..88e5c5fa 100644
 --- a/crates/api/src/control.rs
 +++ b/crates/api/src/control.rs
 @@ -152,6 +152,10 @@ impl Control {
@@ -529,22 +529,29 @@ index 1679b25..88e5c5f 100644
          &self.bus
      }
 diff --git a/crates/api/src/control/config.rs b/crates/api/src/control/config.rs
-index 3c373d9..8bbb3f5 100644
+index 3c373d96..659f46ef 100644
 --- a/crates/api/src/control/config.rs
 +++ b/crates/api/src/control/config.rs
-@@ -101,6 +101,20 @@ impl Control {
+@@ -101,6 +101,27 @@ impl Control {
          origin: Origin,
          reload: Reload,
          force: bool,
 +    ) -> Result<ConfigApplyResult, ApiError> {
-+        self.reload_profile_with_selection(origin, reload, force, self.selections())
++        self.reload_profile_forcing_with_selection(origin, reload, force, self.selections())
 +            .await
 +    }
 +
-+    /// Reload the profile while carrying the current proxy selections across the swap.
-+    /// Nikki calls ordinary controller reloads after regenerating the profile; without this
-+    /// the new generation would fall back to each group's default member.
 +    pub async fn reload_profile_with_selection(
++        &self,
++        origin: Origin,
++        reload: Reload,
++        selected: std::collections::BTreeMap<String, String>,
++    ) -> Result<ConfigApplyResult, ApiError> {
++        self.reload_profile_forcing_with_selection(origin, reload, true, selected)
++            .await
++    }
++
++    async fn reload_profile_forcing_with_selection(
 +        &self,
 +        origin: Origin,
 +        reload: Reload,
@@ -553,7 +560,7 @@ index 3c373d9..8bbb3f5 100644
      ) -> Result<ConfigApplyResult, ApiError> {
          let ticket = self.life_ticket()?;
          self.require_initialized()?;
-@@ -142,7 +156,10 @@ impl Control {
+@@ -142,7 +163,10 @@ impl Control {
              Failure::Config(err) => ApiError::invalid_field("profile", err.to_string()),
              failure => core_error(failure),
          };
@@ -566,7 +573,7 @@ index 3c373d9..8bbb3f5 100644
          let apply = Apply {
              loads,
 diff --git a/crates/api/src/control/provider.rs b/crates/api/src/control/provider.rs
-index 4cb4904..c344211 100644
+index 4cb4904c..c3442118 100644
 --- a/crates/api/src/control/provider.rs
 +++ b/crates/api/src/control/provider.rs
 @@ -6,6 +6,15 @@ use super::{Control, core_error, data_error};
@@ -586,7 +593,7 @@ index 4cb4904..c344211 100644
          Ok(ProviderList {
              providers: self
 diff --git a/crates/api/src/watch.rs b/crates/api/src/watch.rs
-index 602113e..fc66aab 100644
+index 602113ed..fc66aab8 100644
 --- a/crates/api/src/watch.rs
 +++ b/crates/api/src/watch.rs
 @@ -207,17 +207,15 @@ impl ProxyMemo {
@@ -647,13 +654,14 @@ index 602113e..fc66aab 100644
          assert_eq!(fast_groups, slow_groups);
          assert_eq!(fast_nodes, slow_nodes);
 diff --git a/crates/api/tests/behaviour.rs b/crates/api/tests/behaviour.rs
-index 01cdcee..5f4f887 100644
+index 01cdcee1..aa6d7916 100644
 --- a/crates/api/tests/behaviour.rs
 +++ b/crates/api/tests/behaviour.rs
-@@ -3577,3 +3577,54 @@ fn memory_stats_accept_legacy_rss_and_optional_views() {
+@@ -3577,3 +3577,55 @@ fn memory_stats_accept_legacy_rss_and_optional_views() {
      let accepted = objects.map(|raw| serde_json::from_str::<CoreStatsParams>(raw).ok());
      assert_eq!(accepted, [None, None]);
  }
++
 +#[tokio::test]
 +async fn a_cancelled_rule_refresh_releases_the_provider() {
 +    let rig = Rig::new().await;
@@ -706,7 +714,7 @@ index 01cdcee..5f4f887 100644
 +    rig.finish().await;
 +}
 diff --git a/crates/common/src/layered.rs b/crates/common/src/layered.rs
-index 7a16490..40c0b1f 100644
+index 7a164909..40c0b1f4 100644
 --- a/crates/common/src/layered.rs
 +++ b/crates/common/src/layered.rs
 @@ -185,9 +185,21 @@ impl<S, R> HeadRead<S, R> {
@@ -732,7 +740,7 @@ index 7a16490..40c0b1f 100644
  
  impl<S: AsyncRead + Unpin, R: ReadLayer> AsyncRead for HeadRead<S, R> {
 diff --git a/crates/common/src/lib.rs b/crates/common/src/lib.rs
-index 026f324..0ef7eb6 100644
+index 026f3242..0ef7eb63 100644
 --- a/crates/common/src/lib.rs
 +++ b/crates/common/src/lib.rs
 @@ -110,7 +110,7 @@ pub use outbound::{
@@ -745,7 +753,7 @@ index 026f324..0ef7eb6 100644
  pub use packet::{
      Datagram, PacketBuf, PacketSession, PacketSessionExt, RecvBatch, SendFuture, UdpIp, UdpPayload,
 diff --git a/crates/common/src/outbound.rs b/crates/common/src/outbound.rs
-index 589fa62..38f7e07 100644
+index 589fa62a..38f7e072 100644
 --- a/crates/common/src/outbound.rs
 +++ b/crates/common/src/outbound.rs
 @@ -483,6 +483,7 @@ pub struct DialEnv {
@@ -757,7 +765,7 @@ index 589fa62..38f7e07 100644
      /// The network the device joined, when this config can carry what the network holds.
      pub mesh: Option<Arc<dyn crate::mesh::MeshClaims>>,
 diff --git a/crates/common/src/owned_tcp.rs b/crates/common/src/owned_tcp.rs
-index d5e6f06..79fc537 100644
+index d5e6f063..79fc5377 100644
 --- a/crates/common/src/owned_tcp.rs
 +++ b/crates/common/src/owned_tcp.rs
 @@ -6,7 +6,7 @@ use std::task::{Context, Poll};
@@ -900,7 +908,7 @@ index d5e6f06..79fc537 100644
 +    }
  }
 diff --git a/crates/common/src/serve.rs b/crates/common/src/serve.rs
-index 6d70610..37d950e 100644
+index 6d706105..37d950e7 100644
 --- a/crates/common/src/serve.rs
 +++ b/crates/common/src/serve.rs
 @@ -13,7 +13,7 @@ use std::time::Duration;
@@ -921,7 +929,7 @@ index 6d70610..37d950e 100644
      pub local: SocketAddr,
  }
 diff --git a/crates/config/src/dns.rs b/crates/config/src/dns.rs
-index e672b3f..8092797 100644
+index e672b3ff..af4104d8 100644
 --- a/crates/config/src/dns.rs
 +++ b/crates/config/src/dns.rs
 @@ -511,6 +511,7 @@ pub struct DnsConfig {
@@ -943,12 +951,22 @@ index e672b3f..8092797 100644
          if self.enhanced_mode == EnhancedMode::FakeIp {
              if self.fake_ip_filter_mode == FakeIpFilterMode::Rule {
                  self.fake_ip_filter_rules = fake_ip_rules(&self.fake_ip_filter)?;
-@@ -612,6 +611,21 @@ impl DnsConfig {
-         Ok(())
+@@ -616,7 +615,7 @@ impl DnsConfig {
+         // Disabled DNS still rejects two empty ranges, but builds no pool to check for usability.
+         let v6 = self
+             .fake_ip_range6
+-            .filter(|_| !self.enable || (ipv6 && self.ipv6));
++            .filter(|_| ipv6 && (!self.enable || self.ipv6));
+         if self.fake_ip_range.is_none() && v6.is_none() {
+             return Err(ConfigError::new(
+                 "disallow `fake-ip-range` and `fake-ip-range6` both empty with fake-ip mode",
+@@ -657,9 +656,22 @@ impl DnsConfig {
+         Ok(DnsConfig::read(map, ipv6)?.0)
      }
  
-+    /// With global IPv6 disabled, defer malformed range errors until the host enables IPv6.
-+    /// Keep the parsed range when DNS IPv6 is enabled so activation can reuse it.
+-    /// With `ipv6` off mihomo drops `fake-ip-range6` before reading it (`parseIPV6`). A number
+-    /// out of range takes its default, returned as a note. `append-system`, a key a host sets
+-    /// for its user, puts `system://` last in `nameserver`, as the modules left it.
 +    fn read_ipv6_fake_range(&mut self, text: &str, ipv6: bool) -> Result<()> {
 +        self.fake_ip_range6 = match fake_ip_range(text, "fake-ip-range6", false) {
 +            Ok(range) if ipv6 || self.ipv6 => range,
@@ -962,10 +980,13 @@ index e672b3f..8092797 100644
 +        Ok(())
 +    }
 +
-     pub fn fake_ip_ranges(&self, ipv6: bool) -> Result<(Option<IpCidr>, Option<IpCidr>)> {
-         // Disabled DNS still rejects two empty ranges, but builds no pool to check for usability.
-         let v6 = self
-@@ -728,6 +742,17 @@ mod tests {
++    /// With global IPv6 disabled, defer malformed range errors until the host enables IPv6.
++    /// Keep the parsed range when DNS IPv6 is enabled so activation can reuse it.
++    /// `append-system` puts `system://` last in `nameserver`.
+     pub fn read(map: &Map, ipv6: bool) -> Result<(DnsConfig, Vec<Ignored>)> {
+         DnsFields::decode(map, true)
+             .map_err(|err| err.within("dns"))?
+@@ -728,6 +740,17 @@ mod tests {
          assert!(DnsConfig::from_map(&map, true).is_err());
      }
  
@@ -984,7 +1005,7 @@ index e672b3f..8092797 100644
      fn defaults_parse() {
          let dns = DnsConfig::from_map(&dns_defaults(), true).unwrap();
 diff --git a/crates/config/src/general.rs b/crates/config/src/general.rs
-index f658e57..cd5c856 100644
+index f658e572..cd5c856d 100644
 --- a/crates/config/src/general.rs
 +++ b/crates/config/src/general.rs
 @@ -62,6 +62,7 @@ pub struct General {
@@ -1012,7 +1033,7 @@ index f658e57..cd5c856 100644
          general.interface_name = f.string("interface-name")?;
          general.routing_mark = f.mark("routing-mark")?;
 diff --git a/crates/config/src/keys.rs b/crates/config/src/keys.rs
-index 343bf67..801b5b0 100644
+index 343bf679..801b5b09 100644
 --- a/crates/config/src/keys.rs
 +++ b/crates/config/src/keys.rs
 @@ -40,15 +40,9 @@ const fn tiers(
@@ -1050,7 +1071,7 @@ index 343bf67..801b5b0 100644
      "clash-for-android",
      "inbound-tfo",
 diff --git a/crates/config/src/raw.rs b/crates/config/src/raw.rs
-index 9ddca9a..cbdc913 100644
+index 9ddca9a7..cbdc913f 100644
 --- a/crates/config/src/raw.rs
 +++ b/crates/config/src/raw.rs
 @@ -216,6 +216,9 @@ fn unsupported(section: &str, key: &str) -> Notice {
@@ -1108,7 +1129,7 @@ index 9ddca9a..cbdc913 100644
      fn the_removed_global_fingerprint_points_at_the_nodes() {
          let raw = parse_raw_str("global-client-fingerprint: chrome\n").unwrap();
 diff --git a/crates/config/tests/tiers.rs b/crates/config/tests/tiers.rs
-index 76a7c2e..5ce457f 100644
+index 76a7c2ee..5ce457fe 100644
 --- a/crates/config/tests/tiers.rs
 +++ b/crates/config/tests/tiers.rs
 @@ -41,6 +41,10 @@ const SAMPLES: &[(&str, &str)] = &[
@@ -1123,7 +1144,7 @@ index 76a7c2e..5ce457f 100644
      ("interface-name", "interface-name: en9"),
      ("routing-mark", "routing-mark: 6666"),
 diff --git a/crates/controller/src/patch.rs b/crates/controller/src/patch.rs
-index 401798e..9382933 100644
+index 401798eb..93829332 100644
 --- a/crates/controller/src/patch.rs
 +++ b/crates/controller/src/patch.rs
 @@ -87,7 +87,7 @@ impl Patch {
@@ -1167,7 +1188,7 @@ index 401798e..9382933 100644
              );
          }
 diff --git a/crates/controller/src/routes.rs b/crates/controller/src/routes.rs
-index 013837d..34fe4eb 100644
+index 013837d3..34fe4eb6 100644
 --- a/crates/controller/src/routes.rs
 +++ b/crates/controller/src/routes.rs
 @@ -41,6 +41,7 @@ impl Routes {
@@ -1179,7 +1200,7 @@ index 013837d..34fe4eb 100644
                  "version": format!("v{}", self.control.info().server.version),
              })),
 diff --git a/crates/controller/tests/routes.rs b/crates/controller/tests/routes.rs
-index f4b7f60..89ce136 100644
+index f4b7f60b..89ce1367 100644
 --- a/crates/controller/tests/routes.rs
 +++ b/crates/controller/tests/routes.rs
 @@ -348,6 +348,28 @@ async fn a_core_on_its_own_takes_the_allowed_origins_from_its_profile() {
@@ -1591,7 +1612,7 @@ index f4b7f60..89ce136 100644
      let connections = rig.call("GET", "/connections", None).await.json();
      for key in ["downloadTotal", "uploadTotal", "connections", "memory"] {
 diff --git a/crates/dns/src/build.rs b/crates/dns/src/build.rs
-index f0af2c2..2eff508 100644
+index f0af2c2b..2eff5085 100644
 --- a/crates/dns/src/build.rs
 +++ b/crates/dns/src/build.rs
 @@ -295,14 +295,11 @@ fn skipper(config: &DnsConfig, rules: &dyn RuleEnv) -> Result<Skipper, DnsError>
@@ -1662,7 +1683,7 @@ index f0af2c2..2eff508 100644
  
          if !config.enable {
 diff --git a/crates/dns/src/engine.rs b/crates/dns/src/engine.rs
-index 833c1b4..ce5d109 100644
+index 833c1b4d..ce5d1097 100644
 --- a/crates/dns/src/engine.rs
 +++ b/crates/dns/src/engine.rs
 @@ -143,6 +143,10 @@ impl Resolver {
@@ -1700,7 +1721,7 @@ index 833c1b4..ce5d109 100644
  
      pub fn fake_ip_reverse(&self, ip: IpAddr) -> Option<Host> {
 diff --git a/crates/dns/src/enhance.rs b/crates/dns/src/enhance.rs
-index e07f2eb..7ed71c7 100644
+index e07f2eb6..7ed71c78 100644
 --- a/crates/dns/src/enhance.rs
 +++ b/crates/dns/src/enhance.rs
 @@ -1,6 +1,7 @@
@@ -1776,7 +1797,7 @@ index e07f2eb..7ed71c7 100644
          }
          Ok(resp)
 diff --git a/crates/dns/src/fakeip.rs b/crates/dns/src/fakeip.rs
-index 28eb980..61c4f3c 100644
+index 28eb9800..2cc9a918 100644
 --- a/crates/dns/src/fakeip.rs
 +++ b/crates/dns/src/fakeip.rs
 @@ -101,6 +101,12 @@ impl FakeIpPool {
@@ -1785,7 +1806,7 @@ index 28eb980..61c4f3c 100644
  
 +    pub fn validate_range(network: IpCidr) -> Result<(), DnsError> {
 +        concord_config::dns::fake_ip_bounds(network)
-+            .map(drop)
++            .map(|_| ())
 +            .map_err(|err| DnsError::config(err.to_string()))
 +    }
 +
@@ -1807,7 +1828,7 @@ index 28eb980..61c4f3c 100644
          let host = ascii_lowercase(host);
          let mut state = lock(&self.state);
 diff --git a/crates/dns/src/scripted.rs b/crates/dns/src/scripted.rs
-index ecef69e..30f2fc9 100644
+index ecef69ea..30f2fc98 100644
 --- a/crates/dns/src/scripted.rs
 +++ b/crates/dns/src/scripted.rs
 @@ -194,7 +194,13 @@ impl ScriptAnswers {
@@ -1826,7 +1847,7 @@ index ecef69e..30f2fc9 100644
                  kept.answers.remove(&key);
              }
 diff --git a/crates/dns/src/tests/mod.rs b/crates/dns/src/tests/mod.rs
-index f24b251..662d9cc 100644
+index f24b2513..662d9ccc 100644
 --- a/crates/dns/src/tests/mod.rs
 +++ b/crates/dns/src/tests/mod.rs
 @@ -855,6 +855,45 @@ fn first_a(message: &Message) -> Option<IpAddr> {
@@ -1876,7 +1897,7 @@ index f24b251..662d9cc 100644
  fn a_replacing_resolver_shares_a_pool_only_where_it_allocates_alike() {
      let cfg = fake_ip_config("udp://127.0.0.1:53".to_string());
 diff --git a/crates/dns/src/tests/scripts.rs b/crates/dns/src/tests/scripts.rs
-index 8dd30f8..e663555 100644
+index 8dd30f85..e6635557 100644
 --- a/crates/dns/src/tests/scripts.rs
 +++ b/crates/dns/src/tests/scripts.rs
 @@ -90,7 +90,10 @@ async fn a_script_s_addresses_answer_and_are_kept_for_their_ttl_with_one_run_for
@@ -1892,7 +1913,7 @@ index 8dd30f8..e663555 100644
  }
  
 diff --git a/crates/engine/src/apply/env.rs b/crates/engine/src/apply/env.rs
-index 2559b85..d14bf44 100644
+index 2559b851..d14bf44e 100644
 --- a/crates/engine/src/apply/env.rs
 +++ b/crates/engine/src/apply/env.rs
 @@ -100,6 +100,7 @@ pub(super) fn tailscale_spec(
@@ -1920,7 +1941,7 @@ index 2559b85..d14bf44 100644
          mesh: mesh.clone(),
      })
 diff --git a/crates/engine/src/dns_server.rs b/crates/engine/src/dns_server.rs
-index 36fc90d..8b81538 100644
+index 36fc90db..89c818c3 100644
 --- a/crates/engine/src/dns_server.rs
 +++ b/crates/engine/src/dns_server.rs
 @@ -6,20 +6,19 @@ use std::time::Duration;
@@ -1972,7 +1993,7 @@ index 36fc90d..8b81538 100644
  fn bound_socket(addr: SocketAddr, ty: Type, protocol: Protocol, mark: u32) -> io::Result<Socket> {
      let socket = Socket::new(Domain::for_address(addr), ty, Some(protocol))?;
      if mark != 0 {
-@@ -62,52 +64,113 @@ fn bound_socket(addr: SocketAddr, ty: Type, protocol: Protocol, mark: u32) -> io
+@@ -62,52 +64,112 @@ fn bound_socket(addr: SocketAddr, ty: Type, protocol: Protocol, mark: u32) -> io
      Ok(socket)
  }
  
@@ -2067,21 +2088,22 @@ index 36fc90d..8b81538 100644
 -        self.serving.wait().await;
 +impl DnsServer {
 +    pub fn start(
-+        address: &str,
++        address: SocketAddr,
 +        mark: u32,
 +        config: Arc<Runtime>,
 +        tasks: &Tasks,
 +        endpoint: Arc<ArcSwapOption<SocketAddr>>,
 +    ) -> io::Result<Self> {
-+        let address = listen_address(address)?;
 +        Ok(BoundDns::bind(address, mark, tasks)?.start(config, tasks, endpoint))
 +    }
 +
 +    #[cfg(test)]
 +    pub fn address(&self) -> SocketAddr {
 +        self.address
-+    }
-+
+     }
+ 
+-    pub fn address(&self) -> &str {
+-        &self.address
 +    pub fn overlaps(&self, address: SocketAddr) -> bool {
 +        self.address.port() == address.port()
 +            && (self.address == address
@@ -2089,14 +2111,12 @@ index 36fc90d..8b81538 100644
 +                || address.ip().is_unspecified())
      }
  
--    pub fn address(&self) -> &str {
--        &self.address
-+    pub fn settings(&self) -> (SocketAddr, u32, Arc<Runtime>) {
-+        (self.address, self.mark, self.config.load_full())
-     }
- 
 -    pub fn mark(&self) -> u32 {
 -        self.mark
++    pub fn settings(&self) -> (SocketAddr, u32, Arc<Runtime>) {
++        (self.address, self.mark, self.config.load_full())
++    }
++
 +    pub fn matches(&self, address: SocketAddr, mark: u32) -> bool {
 +        !self.stop.is_cancelled() && self.address == address && self.mark == mark
 +    }
@@ -2114,7 +2134,7 @@ index 36fc90d..8b81538 100644
      }
  
      pub fn set_config(&self, config: Arc<Runtime>) {
-@@ -116,8 +179,13 @@ impl DnsServer {
+@@ -116,8 +178,13 @@ impl DnsServer {
  }
  
  /// Runs on `tasks`, whose stop is the server's, as are the answers it starts.
@@ -2130,7 +2150,7 @@ index 36fc90d..8b81538 100644
  }
  
  async fn serve_udp_with_quota(
-@@ -125,6 +193,7 @@ async fn serve_udp_with_quota(
+@@ -125,6 +192,7 @@ async fn serve_udp_with_quota(
      config: Arc<ArcSwap<Runtime>>,
      tasks: Tasks,
      quota: Arc<Quota>,
@@ -2138,7 +2158,7 @@ index 36fc90d..8b81538 100644
  ) {
      let mut buf = vec![0u8; MAX_DATAGRAM];
      loop {
-@@ -140,7 +209,7 @@ async fn serve_udp_with_quota(
+@@ -140,7 +208,7 @@ async fn serve_udp_with_quota(
          };
          let config = config.load_full();
          let socket: Weak<UdpSocket> = Arc::downgrade(&socket);
@@ -2147,7 +2167,7 @@ index 36fc90d..8b81538 100644
              let _permit = permit;
              let answer = match admit(&query) {
                  Admission::Ignore => return,
-@@ -150,7 +219,7 @@ async fn serve_udp_with_quota(
+@@ -150,7 +218,7 @@ async fn serve_udp_with_quota(
              if let (Some(answer), Some(socket)) = (answer, socket.upgrade()) {
                  let _ = socket.send_to(&answer, peer).await;
              }
@@ -2156,7 +2176,7 @@ index 36fc90d..8b81538 100644
      }
  }
  
-@@ -159,8 +228,9 @@ async fn serve_tcp(
+@@ -159,8 +227,9 @@ async fn serve_tcp(
      stop: CancellationToken,
      config: Arc<ArcSwap<Runtime>>,
      tasks: Tasks,
@@ -2167,7 +2187,7 @@ index 36fc90d..8b81538 100644
  }
  
  async fn serve_tcp_with_quota(
-@@ -169,6 +239,7 @@ async fn serve_tcp_with_quota(
+@@ -169,6 +238,7 @@ async fn serve_tcp_with_quota(
      config: Arc<ArcSwap<Runtime>>,
      tasks: Tasks,
      quota: Arc<Quota>,
@@ -2175,7 +2195,7 @@ index 36fc90d..8b81538 100644
  ) {
      concord_inbound::accept_loop(listener, stop, |stream, _| {
          if config.load().platform.fd_pressure() {
-@@ -180,10 +251,10 @@ async fn serve_tcp_with_quota(
+@@ -180,10 +250,10 @@ async fn serve_tcp_with_quota(
              return;
          };
          let config = config.clone();
@@ -2188,7 +2208,7 @@ index 36fc90d..8b81538 100644
      })
      .await;
  }
-@@ -402,7 +473,13 @@ mod tests {
+@@ -402,7 +472,13 @@ mod tests {
              let stop = stop.clone();
              async move {
                  let _ = stop
@@ -2203,7 +2223,7 @@ index 36fc90d..8b81538 100644
                      .await;
              }
          });
-@@ -484,6 +561,7 @@ mod tests {
+@@ -484,6 +560,7 @@ mod tests {
              config,
              tasks,
              quota,
@@ -2211,8 +2231,17 @@ index 36fc90d..8b81538 100644
          ));
  
          // 1. Under FdPressure, accepted TCP connection is closed immediately (even if a valid query is sent).
+@@ -686,7 +763,7 @@ mod tests {
+         let port = concord_test_support::port_to_bind_later();
+         let endpoint = Arc::new(ArcSwapOption::empty());
+         let server = DnsServer::start(
+-            &format!("127.0.0.1:{port}"),
++            (Ipv4Addr::LOCALHOST, port).into(),
+             0,
+             config.load_full(),
+             &tasks,
 diff --git a/crates/engine/src/engine.rs b/crates/engine/src/engine.rs
-index d2f0b0a..80acc17 100644
+index d2f0b0a5..80acc170 100644
 --- a/crates/engine/src/engine.rs
 +++ b/crates/engine/src/engine.rs
 @@ -58,6 +58,7 @@ mod proxies;
@@ -2261,7 +2290,7 @@ index d2f0b0a..80acc17 100644
          let runtime = self
              .runtime()
 diff --git a/crates/engine/src/engine/dns_reload_tests.rs b/crates/engine/src/engine/dns_reload_tests.rs
-index b443a84..865f2bc 100644
+index b443a842..865f2bcb 100644
 --- a/crates/engine/src/engine/dns_reload_tests.rs
 +++ b/crates/engine/src/engine/dns_reload_tests.rs
 @@ -376,7 +376,12 @@ async fn a_datagram_taken_in_before_a_new_config_is_answered_by_the_config_befor
@@ -2278,8 +2307,22 @@ index b443a84..865f2bc 100644
  
      let go_on = stop_worker(answering.handle());
      let client = asking(listen, "taken-in.example").await;
+diff --git a/crates/engine/src/engine/lifecycle.rs b/crates/engine/src/engine/lifecycle.rs
+index f548b6a4..7de09028 100644
+--- a/crates/engine/src/engine/lifecycle.rs
++++ b/crates/engine/src/engine/lifecycle.rs
+@@ -96,6 +96,9 @@ impl Engine {
+         // Rebound to drop before the lock does: an unfinished teardown is owed before an init
+         // can take the config.
+         let teardown = teardown;
++        // Flush store-fake-ip before stopping services so an exit timeout cannot drop recent mappings.
++        let fake_ip_store = self.shared.fake_ip_store.clone();
++        let _ = tokio::task::spawn_blocking(move || fake_ip_store.flush_now()).await;
+         self.watchdog.stop();
+         self.shared.mesh.halt();
+         self.set_running(false);
 diff --git a/crates/engine/src/engine/providers.rs b/crates/engine/src/engine/providers.rs
-index 85a58b6..a2e46e6 100644
+index 85a58b66..a2e46e62 100644
 --- a/crates/engine/src/engine/providers.rs
 +++ b/crates/engine/src/engine/providers.rs
 @@ -302,7 +302,8 @@ fn proxy_update_failure(name: &str, err: ProviderError) -> Failure {
@@ -2293,7 +2336,7 @@ index 85a58b6..a2e46e6 100644
      Failure::Request {
          provider: Some(name.to_string()),
 diff --git a/crates/engine/src/engine/reconcile.rs b/crates/engine/src/engine/reconcile.rs
-index 90d1b00..0460211 100644
+index 90d1b006..212575e9 100644
 --- a/crates/engine/src/engine/reconcile.rs
 +++ b/crates/engine/src/engine/reconcile.rs
 @@ -1,3 +1,5 @@
@@ -2471,7 +2514,7 @@ index 90d1b00..0460211 100644
 +        if let Some((address, mark, config)) = reserved.released {
 +            let mut server = self.dns_server.lock().await;
 +            match DnsServer::start(
-+                &address.to_string(),
++                address,
 +                mark,
 +                config,
 +                &self.own,
@@ -2523,7 +2566,7 @@ index 90d1b00..0460211 100644
          for error in &errors {
 diff --git a/crates/engine/src/engine/setup.rs b/crates/engine/src/engine/setup.rs
 new file mode 100644
-index 0000000..bd6ae4e
+index 00000000..bd6ae4ec
 --- /dev/null
 +++ b/crates/engine/src/engine/setup.rs
 @@ -0,0 +1,79 @@
@@ -2607,7 +2650,7 @@ index 0000000..bd6ae4e
 +    }
 +}
 diff --git a/crates/engine/src/engine/tests.rs b/crates/engine/src/engine/tests.rs
-index 45ad3da..d08f8b0 100644
+index 45ad3da2..d08f8b03 100644
 --- a/crates/engine/src/engine/tests.rs
 +++ b/crates/engine/src/engine/tests.rs
 @@ -807,8 +807,10 @@ fn fake_ip_resolver(engine: &Engine, ipv6: bool) -> Arc<concord_dns::Resolver> {
@@ -2624,7 +2667,7 @@ index 45ad3da..d08f8b0 100644
      )
      .unwrap();
 diff --git a/crates/engine/src/engine/update.rs b/crates/engine/src/engine/update.rs
-index c988b47..91b943e 100644
+index c988b479..91b943e5 100644
 --- a/crates/engine/src/engine/update.rs
 +++ b/crates/engine/src/engine/update.rs
 @@ -7,14 +7,15 @@ use concord_common::sync::lock;
@@ -2798,7 +2841,7 @@ index c988b47..91b943e 100644
          if let Some(old) = retiring {
              old.cancel();
 diff --git a/crates/engine/src/engine/views.rs b/crates/engine/src/engine/views.rs
-index 86a9be4..69e1e0a 100644
+index 86a9be41..69e1e0a5 100644
 --- a/crates/engine/src/engine/views.rs
 +++ b/crates/engine/src/engine/views.rs
 @@ -12,7 +12,8 @@ use crate::faults::ServiceFault;
@@ -2859,7 +2902,7 @@ index 86a9be4..69e1e0a 100644
          self.faults.tun()
      }
 diff --git a/crates/engine/src/error.rs b/crates/engine/src/error.rs
-index 2db16f0..97d1191 100644
+index 2db16f0c..97d11917 100644
 --- a/crates/engine/src/error.rs
 +++ b/crates/engine/src/error.rs
 @@ -138,6 +138,14 @@ impl Failure {
@@ -2886,8 +2929,104 @@ index 2db16f0..97d1191 100644
      #[error("{0}")]
      Pull(
          #[source]
+diff --git a/crates/engine/src/fake_ip_store.rs b/crates/engine/src/fake_ip_store.rs
+index 92549799..7454a3a1 100644
+--- a/crates/engine/src/fake_ip_store.rs
++++ b/crates/engine/src/fake_ip_store.rs
+@@ -99,6 +99,22 @@ impl FakeIpStore {
+         );
+     }
+ 
++    /// Flushes any unsaved fake-ip pool snapshots immediately using the active saver's home.
++    /// Called at the start of teardown so recent allocations reach disk even if stopping other
++    /// services later hits the exit timeout.
++    pub(crate) fn flush_now(&self) {
++        #[cfg(test)]
++        let _held = self.held.blocking_lock();
++        let files = lock(&self.files);
++        if let Some((home, saver)) = &files.saver
++            && let Some(dns) = saver.upgrade()
++        {
++            commit(dns.fake_ip_pools(), |name, bytes| {
++                home.write_atomic(home.join(name), bytes)
++            });
++        }
++    }
++
+     fn save(&self, home: &HomeDir, dns: &Resolver) {
+         #[cfg(test)]
+         let _held = self.held.blocking_lock();
+diff --git a/crates/engine/src/fake_ip_store/tests.rs b/crates/engine/src/fake_ip_store/tests.rs
+index b0d0976f..da87275c 100644
+--- a/crates/engine/src/fake_ip_store/tests.rs
++++ b/crates/engine/src/fake_ip_store/tests.rs
+@@ -302,3 +302,64 @@ async fn a_failed_write_is_retried_on_the_next_change_or_stop() {
+     assert_eq!(disk.writes(), 4);
+     assert!(disk.maps(V4, "198.18.0.1/16", third, "third.test"));
+ }
++
++#[tokio::test]
++async fn flush_now_persists_pending_fake_ip_entries_before_coalesce_window() {
++    let dir = tempfile::tempdir().unwrap();
++    let home = Arc::new(HomeDir::new(dir.path()));
++    let mut cfg = concord_config::dns::DnsConfig::default();
++    cfg.enable = true;
++    cfg.enhanced_mode = concord_config::dns::EnhancedMode::FakeIp;
++    cfg.fake_ip_range = IpCidr::parse("198.18.0.1/16");
++    let tracker = tokio_util::task::TaskTracker::new();
++    let tasks = Tasks::current(tracker.clone(), CancellationToken::new());
++    let platform = Arc::new(concord_platform::NativePlatform::new());
++    let events: Arc<dyn concord_common::EventSink> = Arc::new(concord_common::NullSink);
++    let tunnel = concord_tunnel::Tunnel::new(
++        concord_tunnel::ConnTable::new(events.clone(), tasks.clone()),
++        concord_net::LoopbackGuard::new(false),
++        tasks.clone(),
++    );
++    let upstreams = tunnel.dns_upstreams();
++    let deps = concord_dns::ResolverDeps {
++        sockets: Arc::new(concord_net::Sockets::new(platform.clone())),
++        trust: concord_tls::TrustStore::from_parts(Vec::new(), &[], Vec::new()),
++        events,
++        platform,
++        rules: Arc::new(concord_dns::NoRules),
++        dialer: upstreams.general(),
++        sock_opts: concord_common::SockOpts::default(),
++        ipv6: false,
++        store_fake_ip: true,
++        tasks: tasks.clone(),
++        scripts: Arc::new(concord_common::scripts::ScriptSlot::default()),
++        mesh: None,
++        own_dialer: upstreams.own(),
++    };
++    let dns = Resolver::new(&cfg, &concord_config::hosts::HostsConfig::default(), deps).unwrap();
++    let (_, pool) = dns.fake_ip_pools().next().unwrap();
++    let ip = pool.lookup("teardown-flush.test").unwrap();
++
++    let store = Arc::new(FakeIpStore::default());
++    let stop = CancellationToken::new();
++    start(store.clone(), &tasks, home.clone(), dns.clone(), stop.clone());
++
++    // Without waiting for the 5-minute FLUSH_INTERVAL or cancelling `stop`, flush_now writes to disk.
++    assert!(home.read(home.join(V4)).is_err());
++    tokio::task::spawn_blocking({
++        let store = store.clone();
++        move || store.flush_now()
++    })
++    .await
++    .unwrap();
++    let bytes = home.read(home.join(V4)).unwrap();
++    let restored = FakeIpPool::with_size(IpCidr::parse("198.18.0.1/16").unwrap(), 1000).unwrap();
++    assert!(restored.restore(&bytes));
++    assert_eq!(restored.look_back(ip).as_deref(), Some("teardown-flush.test"));
++    assert!(pool.pending().is_none());
++
++    stop.cancel();
++    store.retire().await;
++    tracker.close();
++    tracker.wait().await;
++}
 diff --git a/crates/engine/src/ntp.rs b/crates/engine/src/ntp.rs
-index 0084dfd..cad34a1 100644
+index 0084dfd8..cad34a1e 100644
 --- a/crates/engine/src/ntp.rs
 +++ b/crates/engine/src/ntp.rs
 @@ -374,6 +374,7 @@ mod tests {
@@ -2899,7 +3038,7 @@ index 0084dfd..cad34a1 100644
              mesh: None,
          })
 diff --git a/crates/engine/src/ops.rs b/crates/engine/src/ops.rs
-index 4aef5bd..de4db02 100644
+index 4aef5bd5..de4db023 100644
 --- a/crates/engine/src/ops.rs
 +++ b/crates/engine/src/ops.rs
 @@ -3,6 +3,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -3001,7 +3140,7 @@ index 4aef5bd..de4db02 100644
      fn a_missing_file_reads_like_the_other_core() {
          let failure = read_yaml(&CallerScope::Standalone, "/definitely/not/here").unwrap_err();
 diff --git a/crates/engine/src/resources/rule_providers.rs b/crates/engine/src/resources/rule_providers.rs
-index b3bec27..e8fddcf 100644
+index b3bec27a..e8fddcf0 100644
 --- a/crates/engine/src/resources/rule_providers.rs
 +++ b/crates/engine/src/resources/rule_providers.rs
 @@ -138,6 +138,7 @@ impl RuleProvider {
@@ -3045,7 +3184,7 @@ index b3bec27..e8fddcf 100644
          let digest = body.sha256();
          let compiled =
 diff --git a/crates/engine/src/tun.rs b/crates/engine/src/tun.rs
-index 65ce1de..7607bd5 100644
+index 65ce1de8..7607bd59 100644
 --- a/crates/engine/src/tun.rs
 +++ b/crates/engine/src/tun.rs
 @@ -344,7 +344,7 @@ impl Engine {
@@ -3072,7 +3211,7 @@ index 65ce1de..7607bd5 100644
                  auto_route: None,
              }),
 diff --git a/crates/engine/src/views.rs b/crates/engine/src/views.rs
-index 86bebd5..01a5aa1 100644
+index 86bebd56..01a5aa1e 100644
 --- a/crates/engine/src/views.rs
 +++ b/crates/engine/src/views.rs
 @@ -7,6 +7,14 @@ use concord_config::{Level, Platform, Profile};
@@ -3091,7 +3230,7 @@ index 86bebd5..01a5aa1 100644
  pub struct MemoryStats {
      pub rss: u64,
 diff --git a/crates/engine/tests/e2e.rs b/crates/engine/tests/e2e.rs
-index 11755bd..6086717 100644
+index 11755bd7..60867177 100644
 --- a/crates/engine/tests/e2e.rs
 +++ b/crates/engine/tests/e2e.rs
 @@ -14,6 +14,7 @@ use concord_common::{CoreEvent, CoreOptions, EventSink, ResourcePhase, ResourceU
@@ -3327,7 +3466,7 @@ index 11755bd..6086717 100644
 +    }
 +}
 diff --git a/crates/engine/tests/e2e/inbounds.rs b/crates/engine/tests/e2e/inbounds.rs
-index 23fafe4..ced9712 100644
+index 23fafe4c..10905b25 100644
 --- a/crates/engine/tests/e2e/inbounds.rs
 +++ b/crates/engine/tests/e2e/inbounds.rs
 @@ -7,6 +7,34 @@ async fn closed(port: u16) -> bool {
@@ -3365,12 +3504,11 @@ index 23fafe4..ced9712 100644
  #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
  async fn profile_listeners_and_tunnels_open_and_close_with_the_listeners() {
      let echo = tcp_echo().await;
-@@ -2402,3 +2430,45 @@ async fn socks5_udp_control_close_immediately_tears_down_tunnel_session() {
+@@ -2402,3 +2430,44 @@ async fn socks5_udp_control_close_immediately_tears_down_tunnel_session() {
  
      rig.engine.shutdown().await;
  }
 +
-+#[cfg(feature = "mitm")]
 +#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 +async fn fake_dns_aliases_keep_their_udp_return_address() {
 +    let first_echo = udp_echo().await;
@@ -3412,7 +3550,7 @@ index 23fafe4..ced9712 100644
 +    rig.engine.shutdown().await;
 +}
 diff --git a/crates/engine/tests/server_interop.rs b/crates/engine/tests/server_interop.rs
-index 7a3cd2c..ae39acb 100644
+index 7a3cd2cc..ae39acb0 100644
 --- a/crates/engine/tests/server_interop.rs
 +++ b/crates/engine/tests/server_interop.rs
 @@ -24,7 +24,7 @@ use concord_test_support::tap::{Recorded, Seen, carries, tap};
@@ -3746,7 +3884,7 @@ index 7a3cd2c..ae39acb 100644
  
      timeout(PATIENCE, socks_tcp(ports[0].1, tcp, 16 * 1024))
 diff --git a/crates/engine/tests/state_changes.rs b/crates/engine/tests/state_changes.rs
-index 999c197..fa5480a 100644
+index 999c197e..fa5480a9 100644
 --- a/crates/engine/tests/state_changes.rs
 +++ b/crates/engine/tests/state_changes.rs
 @@ -385,7 +385,7 @@ fn patches() -> Vec<(&'static str, UpdateRequest)> {
@@ -3759,7 +3897,7 @@ index 999c197..fa5480a 100644
                  auto_route: Some(false),
              });
 diff --git a/crates/group/src/error.rs b/crates/group/src/error.rs
-index 4f9ff0f..e54565a 100644
+index 4f9ff0f5..e54565a4 100644
 --- a/crates/group/src/error.rs
 +++ b/crates/group/src/error.rs
 @@ -53,6 +53,8 @@ pub enum ProviderError {
@@ -3772,7 +3910,7 @@ index 4f9ff0f..e54565a 100644
  
  impl ProviderError {
 diff --git a/crates/group/src/first_write.rs b/crates/group/src/first_write.rs
-index c18fd0f..5c360e0 100644
+index c18fd0fb..5c360e03 100644
 --- a/crates/group/src/first_write.rs
 +++ b/crates/group/src/first_write.rs
 @@ -3,7 +3,7 @@ use std::pin::Pin;
@@ -3843,7 +3981,7 @@ index c18fd0f..5c360e0 100644
 +    }
  }
 diff --git a/crates/group/src/outbounds.rs b/crates/group/src/outbounds.rs
-index 0c5cdb4..4f84b5a 100644
+index 0c5cdb4f..4f84b5aa 100644
 --- a/crates/group/src/outbounds.rs
 +++ b/crates/group/src/outbounds.rs
 @@ -538,6 +538,14 @@ impl Outbounds {
@@ -3862,7 +4000,7 @@ index 0c5cdb4..4f84b5a 100644
      /// `provider::run`.
      pub fn start_background(
 diff --git a/crates/group/src/provider/mod.rs b/crates/group/src/provider/mod.rs
-index f50f72f..20b79cc 100644
+index f50f72ff..20b79cc5 100644
 --- a/crates/group/src/provider/mod.rs
 +++ b/crates/group/src/provider/mod.rs
 @@ -450,6 +450,10 @@ impl ProxyProvider {
@@ -3887,7 +4025,7 @@ index f50f72f..20b79cc 100644
          let digest = source.sha256();
          let content = if *gate == Some(digest) {
 diff --git a/crates/group/src/shared.rs b/crates/group/src/shared.rs
-index 09458a0..44ff83b 100644
+index 09458a0d..44ff83b2 100644
 --- a/crates/group/src/shared.rs
 +++ b/crates/group/src/shared.rs
 @@ -60,6 +60,7 @@ pub(crate) struct Shared {
@@ -3907,7 +4045,7 @@ index 09458a0..44ff83b 100644
              missing_reported: AtomicBool::new(false),
          })
 diff --git a/crates/group/src/tests/mod.rs b/crates/group/src/tests/mod.rs
-index 214a416..80a8ac0 100644
+index 214a4168..80a8ac05 100644
 --- a/crates/group/src/tests/mod.rs
 +++ b/crates/group/src/tests/mod.rs
 @@ -600,6 +600,7 @@ impl Rig {
@@ -3919,7 +4057,7 @@ index 214a416..80a8ac0 100644
                  mesh: None,
              }),
 diff --git a/crates/inbound/src/http/mod.rs b/crates/inbound/src/http/mod.rs
-index 3c2eedc..1c72e96 100644
+index 3c2eedce..1c72e96a 100644
 --- a/crates/inbound/src/http/mod.rs
 +++ b/crates/inbound/src/http/mod.rs
 @@ -674,6 +674,7 @@ mod tests {
@@ -3963,7 +4101,7 @@ index 3c2eedc..1c72e96 100644
              local: "127.0.0.1:8080".parse().unwrap(),
          };
 diff --git a/crates/inbound/src/lib.rs b/crates/inbound/src/lib.rs
-index d13ee5f..fcd97a5 100644
+index d13ee5ff..fcd97a5a 100644
 --- a/crates/inbound/src/lib.rs
 +++ b/crates/inbound/src/lib.rs
 @@ -26,7 +26,7 @@ pub use bind::LISTEN_BACKLOG;
@@ -3976,7 +4114,7 @@ index d13ee5f..fcd97a5 100644
  pub use transparent::{PlatformTransparent, TproxyDatagram, Transparent};
  
 diff --git a/crates/inbound/src/listeners.rs b/crates/inbound/src/listeners.rs
-index cf2bbcf..bb62ea7 100644
+index cf2bbcf1..bb62ea73 100644
 --- a/crates/inbound/src/listeners.rs
 +++ b/crates/inbound/src/listeners.rs
 @@ -41,7 +41,30 @@ struct PortKey {
@@ -4416,7 +4554,7 @@ index cf2bbcf..bb62ea7 100644
          assert!(
              futures_util::poll!(&mut reload).is_pending(),
 diff --git a/crates/inbound/src/socks_udp.rs b/crates/inbound/src/socks_udp.rs
-index 7182df5..f4c9e0b 100644
+index 7182df59..f4c9e0bb 100644
 --- a/crates/inbound/src/socks_udp.rs
 +++ b/crates/inbound/src/socks_udp.rs
 @@ -585,6 +585,7 @@ mod tests {
@@ -4444,7 +4582,7 @@ index 7182df5..f4c9e0b 100644
              local: "127.0.0.1:7890".parse().unwrap(),
          };
 diff --git a/crates/mesh/src/testing.rs b/crates/mesh/src/testing.rs
-index d1949d4..6238167 100644
+index d1949d40..62381671 100644
 --- a/crates/mesh/src/testing.rs
 +++ b/crates/mesh/src/testing.rs
 @@ -134,6 +134,7 @@ pub(crate) fn test_env() -> DialEnv {
@@ -4456,7 +4594,7 @@ index d1949d4..6238167 100644
          mesh: None,
      }
 diff --git a/crates/mitm/src/config.rs b/crates/mitm/src/config.rs
-index 04906c8..01eeb84 100644
+index 04906c82..01eeb849 100644
 --- a/crates/mitm/src/config.rs
 +++ b/crates/mitm/src/config.rs
 @@ -240,6 +240,7 @@ impl Config {
@@ -4468,7 +4606,7 @@ index 04906c8..01eeb84 100644
          files.extend(self.add_scripts(
              &def.script,
 diff --git a/crates/mitm/src/sources.rs b/crates/mitm/src/sources.rs
-index 8f614a3..bf29d2e 100644
+index 8f614a39..bf29d2e6 100644
 --- a/crates/mitm/src/sources.rs
 +++ b/crates/mitm/src/sources.rs
 @@ -17,27 +17,28 @@ pub(crate) struct SourceList {
@@ -4532,7 +4670,7 @@ index 8f614a3..bf29d2e 100644
                  let canonical = addr.to_canonical();
                  let linear = !raw_exclude.iter().any(|net| net.contains(canonical))
 diff --git a/crates/net/src/loopback.rs b/crates/net/src/loopback.rs
-index e60c42c..fe3b2be 100644
+index e60c42c5..fe3b2be9 100644
 --- a/crates/net/src/loopback.rs
 +++ b/crates/net/src/loopback.rs
 @@ -6,7 +6,7 @@ use std::task::{Context, Poll};
@@ -4638,7 +4776,7 @@ index e60c42c..fe3b2be 100644
      async fn udp_ports_are_refused_only_for_local_sources() {
          let guard = LoopbackGuard::new(true);
 diff --git a/crates/net/src/test_support.rs b/crates/net/src/test_support.rs
-index 9be841f..eef8d59 100644
+index 9be841fc..eef8d591 100644
 --- a/crates/net/src/test_support.rs
 +++ b/crates/net/src/test_support.rs
 @@ -157,6 +157,7 @@ pub fn env(
@@ -4650,7 +4788,7 @@ index 9be841f..eef8d59 100644
          mesh: None,
      }
 diff --git a/crates/platform/tests/tokio_scheduler.rs b/crates/platform/tests/tokio_scheduler.rs
-index b6b46a8..f8d9b63 100644
+index b6b46a8c..f8d9b634 100644
 --- a/crates/platform/tests/tokio_scheduler.rs
 +++ b/crates/platform/tests/tokio_scheduler.rs
 @@ -144,6 +144,61 @@ fn driver_batch_wake_does_not_self_notify_extra_park() {
@@ -4716,7 +4854,7 @@ index b6b46a8..f8d9b63 100644
  fn single_remote_task_wakes_only_one_worker() {
      let rt = Builder::new_multi_thread()
 diff --git a/crates/proto/src/types/config.rs b/crates/proto/src/types/config.rs
-index 96a333a..d111919 100644
+index 96a333af..d111919b 100644
 --- a/crates/proto/src/types/config.rs
 +++ b/crates/proto/src/types/config.rs
 @@ -187,7 +187,8 @@ dto! {
@@ -4730,7 +4868,7 @@ index 96a333a..d111919 100644
          pub device: Option<String>,
          #[serde(default, skip_serializing_if = "Option::is_none")]
 diff --git a/crates/proxy/src/dgram/stream.rs b/crates/proxy/src/dgram/stream.rs
-index cbaa46c..63cb8c6 100644
+index cbaa46c9..63cb8c68 100644
 --- a/crates/proxy/src/dgram/stream.rs
 +++ b/crates/proxy/src/dgram/stream.rs
 @@ -8,12 +8,14 @@ use std::task::{Context, Poll, Waker, ready};
@@ -4829,7 +4967,7 @@ index cbaa46c..63cb8c6 100644
      async fn close_and_send_never_drop_confirmed_packet_or_confirm_after_close() {
          use std::sync::atomic::AtomicUsize;
 diff --git a/crates/proxy/src/lazy.rs b/crates/proxy/src/lazy.rs
-index e0af8c0..18c6b58 100644
+index e0af8c07..18c6b58b 100644
 --- a/crates/proxy/src/lazy.rs
 +++ b/crates/proxy/src/lazy.rs
 @@ -8,7 +8,7 @@ use concord_common::stream_buffer::{
@@ -4915,7 +5053,7 @@ index e0af8c0..18c6b58 100644
 +    }
  }
 diff --git a/crates/proxy/src/naive/conn.rs b/crates/proxy/src/naive/conn.rs
-index 9e1e5b1..9c4aab5 100644
+index 9e1e5b17..9c4aab5d 100644
 --- a/crates/proxy/src/naive/conn.rs
 +++ b/crates/proxy/src/naive/conn.rs
 @@ -11,21 +11,10 @@ use crate::quic::QuicLink;
@@ -4943,7 +5081,7 @@ index 9e1e5b1..9c4aab5 100644
      io::Error::new(err.kind(), Unprocessed(err))
  }
 diff --git a/crates/proxy/src/naive/h3_tests.rs b/crates/proxy/src/naive/h3_tests.rs
-index eacd6a9..8102539 100644
+index eacd6a90..81025398 100644
 --- a/crates/proxy/src/naive/h3_tests.rs
 +++ b/crates/proxy/src/naive/h3_tests.rs
 @@ -21,7 +21,7 @@ use http::Response;
@@ -5007,7 +5145,7 @@ index eacd6a9..8102539 100644
 +    assert_eq!(captured.got.last(), Some(&b'!'));
 +}
 diff --git a/crates/proxy/src/node.rs b/crates/proxy/src/node.rs
-index 730e9a9..41ad303 100644
+index 730e9a9e..41ad303e 100644
 --- a/crates/proxy/src/node.rs
 +++ b/crates/proxy/src/node.rs
 @@ -143,7 +143,13 @@ impl Egress {
@@ -5026,7 +5164,7 @@ index 730e9a9..41ad303 100644
          Ok(stream)
      }
 diff --git a/crates/proxy/src/server/anytls.rs b/crates/proxy/src/server/anytls.rs
-index d212f58..98cf378 100644
+index d212f580..98cf3782 100644
 --- a/crates/proxy/src/server/anytls.rs
 +++ b/crates/proxy/src/server/anytls.rs
 @@ -167,6 +167,7 @@ mod tests {
@@ -5046,7 +5184,7 @@ index d212f58..98cf378 100644
              local: "127.0.0.1:8443".parse().unwrap(),
          };
 diff --git a/crates/proxy/src/server/flows.rs b/crates/proxy/src/server/flows.rs
-index a5dce91..7a1d7f5 100644
+index a5dce910..7a1d7f59 100644
 --- a/crates/proxy/src/server/flows.rs
 +++ b/crates/proxy/src/server/flows.rs
 @@ -90,7 +90,7 @@ pub(super) fn tcp(
@@ -5128,7 +5266,7 @@ index a5dce91..7a1d7f5 100644
              local: "127.0.0.1:8443".parse().unwrap(),
          };
 diff --git a/crates/proxy/src/server/front.rs b/crates/proxy/src/server/front.rs
-index 9663ec3..5a543ca 100644
+index 9663ec34..5a543ca8 100644
 --- a/crates/proxy/src/server/front.rs
 +++ b/crates/proxy/src/server/front.rs
 @@ -310,6 +310,7 @@ pub(super) mod carried_testing {
@@ -5148,7 +5286,7 @@ index 9663ec3..5a543ca 100644
              local: served.local_addr().unwrap(),
          }
 diff --git a/crates/proxy/src/server/fuzzing/mod.rs b/crates/proxy/src/server/fuzzing/mod.rs
-index 0458a45..2155d67 100644
+index 0458a459..2155d679 100644
 --- a/crates/proxy/src/server/fuzzing/mod.rs
 +++ b/crates/proxy/src/server/fuzzing/mod.rs
 @@ -140,6 +140,7 @@ pub(super) fn opened(serve: Serve<'_>, bytes: &[u8], cuts: &[usize]) -> Option<(
@@ -5160,7 +5298,7 @@ index 0458a45..2155d67 100644
              local: SocketAddr::from(([10, 0, 0, 1], 443)),
          };
 diff --git a/crates/proxy/src/server/hysteria2/mod.rs b/crates/proxy/src/server/hysteria2/mod.rs
-index 7f7e000..db54950 100644
+index 7f7e000b..db54950b 100644
 --- a/crates/proxy/src/server/hysteria2/mod.rs
 +++ b/crates/proxy/src/server/hysteria2/mod.rs
 @@ -459,7 +459,7 @@ impl Conn {
@@ -5173,7 +5311,7 @@ index 7f7e000..db54950 100644
              ));
          }
 diff --git a/crates/proxy/src/server/hysteria2/tests.rs b/crates/proxy/src/server/hysteria2/tests.rs
-index 1c6f368..a0e8629 100644
+index 1c6f3682..a0e86298 100644
 --- a/crates/proxy/src/server/hysteria2/tests.rs
 +++ b/crates/proxy/src/server/hysteria2/tests.rs
 @@ -474,6 +474,7 @@ async fn client_port_hopping_rotates_source_port_across_two_hops() {
@@ -5193,7 +5331,7 @@ index 1c6f368..a0e8629 100644
                      local: server_addr,
                  };
 diff --git a/crates/proxy/src/server/mieru/mod.rs b/crates/proxy/src/server/mieru/mod.rs
-index a313f45..44e17ad 100644
+index a313f45a..44e17ad7 100644
 --- a/crates/proxy/src/server/mieru/mod.rs
 +++ b/crates/proxy/src/server/mieru/mod.rs
 @@ -143,7 +143,7 @@ async fn serve_over_tcp(stream: MieruStream, user: Arc<str>, peer: Peer, cx: Arc
@@ -5213,7 +5351,7 @@ index a313f45..44e17ad 100644
 +    packets::serve_session(session, association.inbound, peer, cx).await;
  }
 diff --git a/crates/proxy/src/server/mieru/packet.rs b/crates/proxy/src/server/mieru/packet.rs
-index 155804b..00b7bf0 100644
+index 155804b4..00b7bf06 100644
 --- a/crates/proxy/src/server/mieru/packet.rs
 +++ b/crates/proxy/src/server/mieru/packet.rs
 @@ -337,6 +337,7 @@ fn open_udp_session(
@@ -5225,7 +5363,7 @@ index 155804b..00b7bf0 100644
          local: dcx.local,
      };
 diff --git a/crates/proxy/src/server/mieru/stream.rs b/crates/proxy/src/server/mieru/stream.rs
-index 077beb0..25c4558 100644
+index 077beb06..25c45585 100644
 --- a/crates/proxy/src/server/mieru/stream.rs
 +++ b/crates/proxy/src/server/mieru/stream.rs
 @@ -224,6 +224,12 @@ impl Accepted {
@@ -5279,7 +5417,7 @@ index 077beb0..25c4558 100644
      async fn the_idle_timeout_ends_an_underlay_whose_write_is_stuck() {
          let (end, tasks) = accepted(Some(Duration::from_millis(50)));
 diff --git a/crates/proxy/src/server/mieru/tests.rs b/crates/proxy/src/server/mieru/tests.rs
-index af077fb..2eb0134 100644
+index af077fb3..2eb0134f 100644
 --- a/crates/proxy/src/server/mieru/tests.rs
 +++ b/crates/proxy/src/server/mieru/tests.rs
 @@ -314,7 +314,7 @@ async fn start_tcp_server(
@@ -5314,7 +5452,7 @@ index af077fb..2eb0134 100644
                  .spawn(service.clone().serve(stream, peer, cx.clone()));
          }
 diff --git a/crates/proxy/src/server/mux.rs b/crates/proxy/src/server/mux.rs
-index 810aa96..6c3b4c9 100644
+index 810aa96e..6c3b4c9a 100644
 --- a/crates/proxy/src/server/mux.rs
 +++ b/crates/proxy/src/server/mux.rs
 @@ -143,7 +143,7 @@ struct Served {
@@ -5362,7 +5500,7 @@ index 810aa96..6c3b4c9 100644
              local: "10.0.0.1:443".parse().unwrap(),
          };
 diff --git a/crates/proxy/src/server/muxcool.rs b/crates/proxy/src/server/muxcool.rs
-index c3df3f4..0906c66 100644
+index c3df3f45..0906c668 100644
 --- a/crates/proxy/src/server/muxcool.rs
 +++ b/crates/proxy/src/server/muxcool.rs
 @@ -268,7 +268,7 @@ impl Conn {
@@ -5391,7 +5529,7 @@ index c3df3f4..0906c66 100644
              local: "127.0.0.1:8443".parse().unwrap(),
          };
 diff --git a/crates/proxy/src/server/packets.rs b/crates/proxy/src/server/packets.rs
-index 43b416c..91bae16 100644
+index 43b416cd..91bae16a 100644
 --- a/crates/proxy/src/server/packets.rs
 +++ b/crates/proxy/src/server/packets.rs
 @@ -1,12 +1,11 @@
@@ -5452,7 +5590,7 @@ index 43b416c..91bae16 100644
              dst,
              dscp: 0,
 diff --git a/crates/proxy/src/server/quic.rs b/crates/proxy/src/server/quic.rs
-index 17c282f..81b0a58 100644
+index 17c282ff..81b0a58a 100644
 --- a/crates/proxy/src/server/quic.rs
 +++ b/crates/proxy/src/server/quic.rs
 @@ -166,6 +166,7 @@ async fn serve<S: QuicServer>(
@@ -5464,7 +5602,7 @@ index 17c282f..81b0a58 100644
                      local: SocketAddr::new(unmap(local), bound.port()),
                  };
 diff --git a/crates/proxy/src/server/reality.rs b/crates/proxy/src/server/reality.rs
-index 4e29102..bbf6914 100644
+index 4e291029..bbf6914d 100644
 --- a/crates/proxy/src/server/reality.rs
 +++ b/crates/proxy/src/server/reality.rs
 @@ -210,6 +210,7 @@ mod tests {
@@ -5476,7 +5614,7 @@ index 4e29102..bbf6914 100644
              local: served.local_addr().unwrap(),
          };
 diff --git a/crates/proxy/src/server/realm/tests.rs b/crates/proxy/src/server/realm/tests.rs
-index b856732..56db2c9 100644
+index b856732a..56db2c9a 100644
 --- a/crates/proxy/src/server/realm/tests.rs
 +++ b/crates/proxy/src/server/realm/tests.rs
 @@ -68,7 +68,11 @@ async fn start_realm(
@@ -5493,7 +5631,7 @@ index b856732..56db2c9 100644
              let cx = cx.clone();
              accept_tasks.spawn(async move {
 diff --git a/crates/proxy/src/server/replay_tests.rs b/crates/proxy/src/server/replay_tests.rs
-index cc93c03..64b3d1b 100644
+index cc93c037..64b3d1bb 100644
 --- a/crates/proxy/src/server/replay_tests.rs
 +++ b/crates/proxy/src/server/replay_tests.rs
 @@ -49,7 +49,15 @@ async fn serve(protocol: &Protocol, wire: &[u8]) -> usize {
@@ -5514,7 +5652,7 @@ index cc93c03..64b3d1b 100644
      .await
      .unwrap();
 diff --git a/crates/proxy/src/server/shadowquic/mod.rs b/crates/proxy/src/server/shadowquic/mod.rs
-index faca701..4d72fae 100644
+index faca701e..4d72faed 100644
 --- a/crates/proxy/src/server/shadowquic/mod.rs
 +++ b/crates/proxy/src/server/shadowquic/mod.rs
 @@ -348,7 +348,7 @@ impl Conn {
@@ -5527,7 +5665,7 @@ index faca701..4d72fae 100644
              EXTENSION => {
                  self.handle_extension(&mut send, &mut recv).await;
 diff --git a/crates/proxy/src/server/shadowquic/tests.rs b/crates/proxy/src/server/shadowquic/tests.rs
-index 3bf6639..f55b94a 100644
+index 3bf6639e..f55b94af 100644
 --- a/crates/proxy/src/server/shadowquic/tests.rs
 +++ b/crates/proxy/src/server/shadowquic/tests.rs
 @@ -2169,6 +2169,7 @@ async fn shadowquic_rejects_sing_mux_and_uot_over_real_bidi_handler() {
@@ -5539,7 +5677,7 @@ index 3bf6639..f55b94a 100644
          local: server_addr,
      };
 diff --git a/crates/proxy/src/server/snell.rs b/crates/proxy/src/server/snell.rs
-index fa9b6a0..a27ef5f 100644
+index fa9b6a0c..a27ef5f2 100644
 --- a/crates/proxy/src/server/snell.rs
 +++ b/crates/proxy/src/server/snell.rs
 @@ -158,7 +158,7 @@ impl Snell {
@@ -5552,7 +5690,7 @@ index fa9b6a0..a27ef5f 100644
                  }
                  Request::Tcp {
 diff --git a/crates/proxy/src/server/snell_tests.rs b/crates/proxy/src/server/snell_tests.rs
-index 48be708..b01ed3e 100644
+index 48be708c..b01ed3e5 100644
 --- a/crates/proxy/src/server/snell_tests.rs
 +++ b/crates/proxy/src/server/snell_tests.rs
 @@ -67,6 +67,7 @@ impl FlowHandler for EchoHandler {
@@ -5585,7 +5723,7 @@ index 48be708..b01ed3e 100644
          local: "127.0.0.1:8388".parse().unwrap(),
      };
 diff --git a/crates/proxy/src/server/trojan.rs b/crates/proxy/src/server/trojan.rs
-index 79f50b4..fc2f3d8 100644
+index 79f50b44..fc2f3d8e 100644
 --- a/crates/proxy/src/server/trojan.rs
 +++ b/crates/proxy/src/server/trojan.rs
 @@ -145,7 +145,7 @@ impl Conn for Trojan {
@@ -5598,7 +5736,7 @@ index 79f50b4..fc2f3d8 100644
                      ));
                  }
 diff --git a/crates/proxy/src/server/tuic.rs b/crates/proxy/src/server/tuic.rs
-index 1545468..fdbf394 100644
+index 1545468a..fdbf3944 100644
 --- a/crates/proxy/src/server/tuic.rs
 +++ b/crates/proxy/src/server/tuic.rs
 @@ -446,7 +446,7 @@ impl Conn {
@@ -5661,7 +5799,7 @@ index 1545468..fdbf394 100644
              local: addr,
          };
 diff --git a/crates/proxy/src/server/vless.rs b/crates/proxy/src/server/vless.rs
-index 480118d..dc397c9 100644
+index 480118d1..dc397c93 100644
 --- a/crates/proxy/src/server/vless.rs
 +++ b/crates/proxy/src/server/vless.rs
 @@ -450,6 +450,7 @@ mod tests {
@@ -5681,7 +5819,7 @@ index 480118d..dc397c9 100644
              local: "10.0.0.1:443".parse().unwrap(),
          };
 diff --git a/crates/proxy/src/server/vmess.rs b/crates/proxy/src/server/vmess.rs
-index 83b8833..1cc2d1d 100644
+index 83b88338..1cc2d1db 100644
 --- a/crates/proxy/src/server/vmess.rs
 +++ b/crates/proxy/src/server/vmess.rs
 @@ -177,12 +177,8 @@ impl Conn for Vmess {
@@ -5708,7 +5846,7 @@ index 83b8833..1cc2d1d 100644
              local: "10.0.0.1:443".parse().unwrap(),
          };
 diff --git a/crates/proxy/src/shadowquic/mod.rs b/crates/proxy/src/shadowquic/mod.rs
-index 1d51820..489ff07 100644
+index 1d51820d..489ff073 100644
 --- a/crates/proxy/src/shadowquic/mod.rs
 +++ b/crates/proxy/src/shadowquic/mod.rs
 @@ -161,28 +161,22 @@ impl ShadowQuic {
@@ -5751,7 +5889,7 @@ index 1d51820..489ff07 100644
  }
  
 diff --git a/crates/proxy/src/shadowquic/tests.rs b/crates/proxy/src/shadowquic/tests.rs
-index ea81104..3873928 100644
+index ea81104b..3873928c 100644
 --- a/crates/proxy/src/shadowquic/tests.rs
 +++ b/crates/proxy/src/shadowquic/tests.rs
 @@ -644,7 +644,7 @@ async fn a_server_that_cannot_prove_itself_is_refused() {
@@ -5809,7 +5947,7 @@ index ea81104..3873928 100644
      wait_task_finished(&second.tasks[1]).await;
      assert!(
 diff --git a/crates/proxy/src/testing.rs b/crates/proxy/src/testing.rs
-index 4d4269a..a5e4887 100644
+index 4d4269a8..a5e48879 100644
 --- a/crates/proxy/src/testing.rs
 +++ b/crates/proxy/src/testing.rs
 @@ -428,6 +428,7 @@ pub(crate) fn test_env_with(nodes: Arc<dyn NodeDialer>) -> DialEnv {
@@ -5820,8 +5958,21 @@ index 4d4269a..a5e4887 100644
          ipv6: true,
          mesh: None,
      }
+diff --git a/crates/proxy/src/tuic/udp.rs b/crates/proxy/src/tuic/udp.rs
+index 4915f442..819b5498 100644
+--- a/crates/proxy/src/tuic/udp.rs
++++ b/crates/proxy/src/tuic/udp.rs
+@@ -165,7 +165,7 @@ impl Sender {
+     }
+ 
+     #[cfg(test)]
+-    async fn send(&self, data: &[u8], dst: &Address) -> io::Result<()> {
++    pub(crate) async fn send(&self, data: &[u8], dst: &Address) -> io::Result<()> {
+         concord_common::waiters::send_future(move |cx, ticket| {
+             self.poll_send_with(cx, ticket, data, dst)
+         })
 diff --git a/crates/proxy/src/vless/stream.rs b/crates/proxy/src/vless/stream.rs
-index e2a27fc..7ee7f84 100644
+index e2a27fc6..7ee7f84f 100644
 --- a/crates/proxy/src/vless/stream.rs
 +++ b/crates/proxy/src/vless/stream.rs
 @@ -5,13 +5,13 @@ use std::sync::{Arc, Mutex, MutexGuard};
@@ -6241,7 +6392,7 @@ index e2a27fc..7ee7f84 100644
 +    }
  }
 diff --git a/crates/proxy/src/vless/vision_io.rs b/crates/proxy/src/vless/vision_io.rs
-index 47b0bd6..65663dc 100644
+index 47b0bd65..65663dc9 100644
 --- a/crates/proxy/src/vless/vision_io.rs
 +++ b/crates/proxy/src/vless/vision_io.rs
 @@ -1,18 +1,102 @@
@@ -6374,7 +6525,7 @@ index 47b0bd6..65663dc 100644
  
  impl VisionRead for EncryptedRead {
 diff --git a/crates/proxy/tests/interop.rs b/crates/proxy/tests/interop.rs
-index 6abf674..a934683 100644
+index 6abf674a..a9346832 100644
 --- a/crates/proxy/tests/interop.rs
 +++ b/crates/proxy/tests/interop.rs
 @@ -167,6 +167,7 @@ fn env() -> DialEnv {
@@ -6386,7 +6537,7 @@ index 6abf674..a934683 100644
          mesh: None,
      }
 diff --git a/crates/proxy/tests/ss_server_clock.rs b/crates/proxy/tests/ss_server_clock.rs
-index de44cc3..1c1b35f 100644
+index de44cc35..1c1b35fd 100644
 --- a/crates/proxy/tests/ss_server_clock.rs
 +++ b/crates/proxy/tests/ss_server_clock.rs
 @@ -120,7 +120,15 @@ async fn serves_stream(protocol: &Protocol, wire: &[u8]) -> bool {
@@ -6407,7 +6558,7 @@ index de44cc3..1c1b35f 100644
      .await
      .unwrap();
 diff --git a/crates/quic/src/socket.rs b/crates/quic/src/socket.rs
-index dafd1e8..0c16db3 100644
+index dafd1e8e..0c16db31 100644
 --- a/crates/quic/src/socket.rs
 +++ b/crates/quic/src/socket.rs
 @@ -46,6 +46,7 @@ struct HopSockets {
@@ -6565,7 +6716,7 @@ index dafd1e8..0c16db3 100644
          assert_eq!(
              gone0.try_recv(),
 diff --git a/crates/tls/src/record/halves.rs b/crates/tls/src/record/halves.rs
-index bdbc008..fbf9cd2 100644
+index bdbc008c..fbf9cd28 100644
 --- a/crates/tls/src/record/halves.rs
 +++ b/crates/tls/src/record/halves.rs
 @@ -2,10 +2,11 @@ use std::io::{self, IoSlice};
@@ -6662,7 +6813,7 @@ index bdbc008..fbf9cd2 100644
  }
  
 diff --git a/crates/tls/src/record/mod.rs b/crates/tls/src/record/mod.rs
-index 175c582..ce0d949 100644
+index 175c5823..ce0d949e 100644
 --- a/crates/tls/src/record/mod.rs
 +++ b/crates/tls/src/record/mod.rs
 @@ -20,7 +20,7 @@ pub(crate) use keys::{KeySchedule, Keys};
@@ -6675,7 +6826,7 @@ index 175c582..ce0d949 100644
  use keys::Shared;
  use recv::{RecordBuffer, Recv};
 diff --git a/crates/tls/src/record/recv.rs b/crates/tls/src/record/recv.rs
-index 6ac1d5c..8f013f5 100644
+index 6ac1d5c2..8f013f56 100644
 --- a/crates/tls/src/record/recv.rs
 +++ b/crates/tls/src/record/recv.rs
 @@ -81,7 +81,7 @@ impl DerefMut for RecordBuffer {
@@ -6688,7 +6839,7 @@ index 6ac1d5c..8f013f5 100644
  
      fn tcp(&self) -> Option<&tokio::net::TcpStream>;
 diff --git a/crates/tls/src/record_io.rs b/crates/tls/src/record_io.rs
-index f261736..7530541 100644
+index f2617365..75305410 100644
 --- a/crates/tls/src/record_io.rs
 +++ b/crates/tls/src/record_io.rs
 @@ -3,7 +3,7 @@ use std::io;
@@ -6842,7 +6993,7 @@ index f261736..7530541 100644
  
      #[tokio::test]
 diff --git a/crates/transport/src/gost_plugin.rs b/crates/transport/src/gost_plugin.rs
-index 1bb4a6d..014b929 100644
+index 1bb4a6da..014b9290 100644
 --- a/crates/transport/src/gost_plugin.rs
 +++ b/crates/transport/src/gost_plugin.rs
 @@ -59,7 +59,15 @@ mod tests {
@@ -6863,7 +7014,7 @@ index 1bb4a6d..014b929 100644
              let mut wire = vec![0; if mux { 21 } else { 5 }];
              far.read_exact(&mut wire).await.unwrap();
 diff --git a/crates/transport/src/h2io/drive.rs b/crates/transport/src/h2io/drive.rs
-index 07a87da..064071c 100644
+index 07a87da5..064071c5 100644
 --- a/crates/transport/src/h2io/drive.rs
 +++ b/crates/transport/src/h2io/drive.rs
 @@ -14,7 +14,7 @@ use tokio::time::Instant;
@@ -6900,7 +7051,7 @@ index 07a87da..064071c 100644
          // Chromium's CheckPingStatus: the session is dead once nothing has been read for the hung
          // interval, or since the previous check; streams opening meanwhile do not move the deadline.
 diff --git a/crates/transport/src/h2io/tests.rs b/crates/transport/src/h2io/tests.rs
-index 136f6fc..1091e51 100644
+index 136f6fc5..1091e51c 100644
 --- a/crates/transport/src/h2io/tests.rs
 +++ b/crates/transport/src/h2io/tests.rs
 @@ -864,6 +864,44 @@ async fn tunnel_end(written: usize) -> Vec<RawFrame> {
@@ -6949,7 +7100,7 @@ index 136f6fc..1091e51 100644
  async fn a_tunnel_sends_a_padded_empty_end_stream_ahead_of_its_reset() {
      let frames = tunnel_end(4).await;
 diff --git a/crates/transport/src/shadowtls/server.rs b/crates/transport/src/shadowtls/server.rs
-index 1b51dd6..4f6d34d 100644
+index 1b51dd6e..4f6d34dd 100644
 --- a/crates/transport/src/shadowtls/server.rs
 +++ b/crates/transport/src/shadowtls/server.rs
 @@ -124,9 +124,11 @@ impl ShadowTlsServer {
@@ -6966,7 +7117,7 @@ index 1b51dd6..4f6d34d 100644
              until_finished(&mut from_client, &mut to_handshake),
              until_finished(&mut from_handshake, &mut to_client),
 diff --git a/crates/transport/src/ws/mod.rs b/crates/transport/src/ws/mod.rs
-index caec976..4d966f3 100644
+index caec9769..4d966f33 100644
 --- a/crates/transport/src/ws/mod.rs
 +++ b/crates/transport/src/ws/mod.rs
 @@ -96,6 +96,7 @@ fn parse_query(query: &str) -> Vec<(String, String)> {
@@ -7031,7 +7182,7 @@ index caec976..4d966f3 100644
                  .head
                  .take()
 diff --git a/crates/transport/src/ws/tests.rs b/crates/transport/src/ws/tests.rs
-index e837a01..5656b52 100644
+index e837a014..5656b525 100644
 --- a/crates/transport/src/ws/tests.rs
 +++ b/crates/transport/src/ws/tests.rs
 @@ -8,8 +8,19 @@ async fn read_request(server: &mut DuplexStream) -> (String, Vec<u8>) {
@@ -7218,7 +7369,7 @@ index e837a01..5656b52 100644
      }
  }
 diff --git a/crates/transport/src/xhttp/h1.rs b/crates/transport/src/xhttp/h1.rs
-index 3c603e5..893d0bc 100644
+index 3c603e57..893d0bcb 100644
 --- a/crates/transport/src/xhttp/h1.rs
 +++ b/crates/transport/src/xhttp/h1.rs
 @@ -414,6 +414,10 @@ impl H1Transport {
@@ -7233,7 +7384,7 @@ index 3c603e5..893d0bc 100644
          &self,
          allow_idle: bool,
 diff --git a/crates/transport/src/xhttp/mod.rs b/crates/transport/src/xhttp/mod.rs
-index 80a7155..5a44a38 100644
+index 80a71556..9863b5ad 100644
 --- a/crates/transport/src/xhttp/mod.rs
 +++ b/crates/transport/src/xhttp/mod.rs
 @@ -20,7 +20,7 @@ use tokio_util::task::AbortOnDropHandle;
@@ -7311,10 +7462,6 @@ index 80a7155..5a44a38 100644
 +            .map(|manager| (manager, manager.generation()));
 +        let (download, down_lease) = self.start_download(&session, scope).await?;
 +        let down_lease = Arc::new(down_lease);
-+        let mut upload_scope = scope.clone();
-+        if let Some(env) = &mut upload_scope.env {
-             Arc::make_mut(env).resolver = env.session_resolver().clone();
-         }
 +        let upload = if let Some((manager, generation)) = pooled {
 +            let shared = self.down.is_none() && down_lease.can_share_download();
 +            UploadTransport::Pooled {
@@ -7324,8 +7471,12 @@ index 80a7155..5a44a38 100644
 +                dedicated: self.down.is_none() && !shared,
 +            }
 +        } else {
-+            UploadTransport::Fixed(self.upload_lease(&down_lease, &upload_scope).0)
++            UploadTransport::Fixed(self.upload_lease(&down_lease, scope).0)
 +        };
++        let mut upload_scope = scope.clone();
++        if let Some(env) = &mut upload_scope.env {
+             Arc::make_mut(env).resolver = env.session_resolver().clone();
+         }
          let writer = PacketUp::start(
              self.up.factory.clone(),
 -            up_lease.unwrap_or_else(|| Lease::owned(down_lease.shared())),
@@ -7506,7 +7657,7 @@ index 80a7155..5a44a38 100644
 +    }
  }
 diff --git a/crates/transport/src/xhttp/packet_up.rs b/crates/transport/src/xhttp/packet_up.rs
-index f1d2eb0..feffd73 100644
+index f1d2eb06..feffd731 100644
 --- a/crates/transport/src/xhttp/packet_up.rs
 +++ b/crates/transport/src/xhttp/packet_up.rs
 @@ -10,7 +10,7 @@ use tokio::sync::Notify;
@@ -7616,7 +7767,7 @@ index f1d2eb0..feffd73 100644
              "session-1".into(),
              1024,
 diff --git a/crates/transport/src/xhttp/transport.rs b/crates/transport/src/xhttp/transport.rs
-index 6a0a89e..7278b1d 100644
+index 6a0a89e9..7278b1db 100644
 --- a/crates/transport/src/xhttp/transport.rs
 +++ b/crates/transport/src/xhttp/transport.rs
 @@ -38,14 +38,12 @@ pub(crate) struct H2Transport {
@@ -8059,7 +8210,7 @@ index 6a0a89e..7278b1d 100644
      async fn invalid_reuse_settings_are_rejected() {
          let dial: DialFn = Arc::new(|| Box::pin(async { Err(io::Error::other("unused")) }));
 diff --git a/crates/tunnel/src/sniff/dispatcher.rs b/crates/tunnel/src/sniff/dispatcher.rs
-index 51f0a1d..10a710f 100644
+index 51f0a1d3..10a710f3 100644
 --- a/crates/tunnel/src/sniff/dispatcher.rs
 +++ b/crates/tunnel/src/sniff/dispatcher.rs
 @@ -415,6 +415,10 @@ impl Dispatcher {
@@ -8074,7 +8225,7 @@ index 51f0a1d..10a710f 100644
          lock(&self.skip_list)
      }
 diff --git a/crates/tunnel/src/udp/batch.rs b/crates/tunnel/src/udp/batch.rs
-index 4e013c1..9e94ad4 100644
+index 4e013c15..9e94ad4b 100644
 --- a/crates/tunnel/src/udp/batch.rs
 +++ b/crates/tunnel/src/udp/batch.rs
 @@ -113,13 +113,17 @@ impl Drop for BatchRound<'_> {
@@ -8097,7 +8248,7 @@ index 4e013c1..9e94ad4 100644
              let forgotten = batch.forgotten;
              (flow, RoundLease { forgotten })
 diff --git a/crates/tunnel/src/udp/mod.rs b/crates/tunnel/src/udp/mod.rs
-index 4464ebc..3048668 100644
+index 4464ebc0..30486689 100644
 --- a/crates/tunnel/src/udp/mod.rs
 +++ b/crates/tunnel/src/udp/mod.rs
 @@ -69,8 +69,16 @@ fn nat_src(src: SocketAddr, conn: u64) -> SocketAddr {
@@ -8265,7 +8416,7 @@ index 4464ebc..3048668 100644
  
      fn adopted(payloads: &[Vec<u8>]) -> (Tunnel, Arc<Inner>, Arc<Session>, Arc<dyn ReplySource>) {
 diff --git a/crates/tunnel/src/udp/nat.rs b/crates/tunnel/src/udp/nat.rs
-index 4053fd7..7bca470 100644
+index 4053fd7c..7bca470c 100644
 --- a/crates/tunnel/src/udp/nat.rs
 +++ b/crates/tunnel/src/udp/nat.rs
 @@ -251,7 +251,8 @@ pub(super) fn handle_scoped(
@@ -8291,7 +8442,7 @@ index 4053fd7..7bca470 100644
          .sniffer
          .enabled()
 diff --git a/crates/tunnel/src/udp/recv.rs b/crates/tunnel/src/udp/recv.rs
-index 8225e4b..4761311 100644
+index 8225e4b0..4761311f 100644
 --- a/crates/tunnel/src/udp/recv.rs
 +++ b/crates/tunnel/src/udp/recv.rs
 @@ -196,6 +196,7 @@ fn delivered(session: &Session, result: io::Result<()>) -> bool {
@@ -8303,7 +8454,7 @@ index 8225e4b..4761311 100644
          conn: session.key.conn,
          dst: from.clone(),
 diff --git a/crates/tunnel/src/udp/session.rs b/crates/tunnel/src/udp/session.rs
-index c381a80..bf9ce4c 100644
+index c381a805..bf9ce4c8 100644
 --- a/crates/tunnel/src/udp/session.rs
 +++ b/crates/tunnel/src/udp/session.rs
 @@ -29,7 +29,16 @@ pub(super) fn aborted() -> io::Error {
@@ -8358,7 +8509,7 @@ index c381a80..bf9ce4c 100644
      let guard = loop {
          let wait = match inner.nat.slots.entry(key.clone()) {
 diff --git a/crates/tunnel/src/udp/tests/alloc.rs b/crates/tunnel/src/udp/tests/alloc.rs
-index c628aff..1c327e8 100644
+index c628affa..1c327e8d 100644
 --- a/crates/tunnel/src/udp/tests/alloc.rs
 +++ b/crates/tunnel/src/udp/tests/alloc.rs
 @@ -208,6 +208,7 @@ fn established(
@@ -8370,7 +8521,7 @@ index c628aff..1c327e8 100644
          conn: 0,
          dst: target(),
 diff --git a/crates/tunnel/src/udp/tests/assoc.rs b/crates/tunnel/src/udp/tests/assoc.rs
-index 4550f70..53ec450 100644
+index 4550f700..53ec450a 100644
 --- a/crates/tunnel/src/udp/tests/assoc.rs
 +++ b/crates/tunnel/src/udp/tests/assoc.rs
 @@ -476,6 +476,7 @@ async fn a_full_table_drops_its_least_recently_active_flow_for_an_association_s_
@@ -8390,10 +8541,18 @@ index 4550f70..53ec450 100644
          conn: u64::try_from(n).unwrap(),
          dst: target(),
 diff --git a/crates/tunnel/src/udp/tests/lifecycle.rs b/crates/tunnel/src/udp/tests/lifecycle.rs
-index 7e415a1..d3d1eff 100644
+index 7e415a15..403bbe4a 100644
 --- a/crates/tunnel/src/udp/tests/lifecycle.rs
 +++ b/crates/tunnel/src/udp/tests/lifecycle.rs
-@@ -1152,6 +1152,7 @@ fn test_runtime_built(
+@@ -142,6 +142,7 @@ async fn forwarded_udp_case(at: Withdrawal) {
+     let reply: Arc<dyn UdpReply> = Arc::new(Client::default());
+     let open = async |dst: Address, payload: &'static [u8]| {
+         let id = FlowId {
++            inbound: None,
+             src: source(),
+             conn: 0,
+             dst: dst.clone(),
+@@ -1152,6 +1153,7 @@ fn test_runtime_built(
                  events: Arc::new(NullSink),
                  sock_opts: SockOpts::default(),
                  tcp_concurrent: false,
@@ -8401,7 +8560,7 @@ index 7e415a1..d3d1eff 100644
                  ipv6: true,
                  mesh: mesh.clone(),
              }),
-@@ -1378,6 +1379,7 @@ async fn stale_flow_detach_leaves_replacement_flow_on_same_session() {
+@@ -1378,6 +1380,7 @@ async fn stale_flow_detach_leaves_replacement_flow_on_same_session() {
      let (_tunnel, inner) = inner();
      let shared = session(&inner, Arc::default(), Arc::default());
      let id = FlowId {
@@ -8409,7 +8568,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: Address::Socket("9.9.9.9:53".parse().unwrap()),
-@@ -1511,6 +1513,7 @@ async fn datagrams_waiting_on_a_wire_that_keeps_one_waker_all_leave() {
+@@ -1511,6 +1514,7 @@ async fn datagrams_waiting_on_a_wire_that_keeps_one_waker_all_leave() {
      let mut flushes = Vec::new();
      for (port, payload) in [(53, b"first".as_slice()), (54, b"second".as_slice())] {
          let id = FlowId {
@@ -8417,7 +8576,7 @@ index 7e415a1..d3d1eff 100644
              src: source(),
              conn: 0,
              dst: Address::Socket(SocketAddr::from(([9, 9, 9, 9], port))),
-@@ -1570,6 +1573,7 @@ async fn closing_the_session_or_its_association_drops_a_waiting_first_datagram()
+@@ -1570,6 +1574,7 @@ async fn closing_the_session_or_its_association_drops_a_waiting_first_datagram()
          };
          let (session, _) = session_for(&inner, &runtime, &spec).await.unwrap();
          let id = FlowId {
@@ -8425,7 +8584,7 @@ index 7e415a1..d3d1eff 100644
              src: source(),
              conn: 0,
              dst: target(),
-@@ -1604,6 +1608,7 @@ async fn evicted_flow_with_a_waiting_datagram_detaches_and_lets_replacement_bind
+@@ -1604,6 +1609,7 @@ async fn evicted_flow_with_a_waiting_datagram_detaches_and_lets_replacement_bind
      let reply: Arc<dyn UdpReply> = Arc::new(Client::default());
      let dst = Address::Socket("9.9.9.9:53".parse().unwrap());
      let id = FlowId {
@@ -8433,7 +8592,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: dst.clone(),
-@@ -1696,6 +1701,7 @@ async fn evicted_flow_with_a_waiting_datagram_detaches_and_lets_replacement_bind
+@@ -1696,6 +1702,7 @@ async fn evicted_flow_with_a_waiting_datagram_detaches_and_lets_replacement_bind
      // Part 2: Deterministic mid-handoff window — A's phase was retired inside the NAT lock
      // but `finish_retire` has not detached Weak(A) from `session.flows` yet; B must still bind.
      let id2 = FlowId {
@@ -8441,7 +8600,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: Address::Socket("8.8.8.8:53".parse().unwrap()),
-@@ -1733,6 +1739,7 @@ async fn retired_flow_cannot_clobber_reply_after_replacement_binds() {
+@@ -1733,6 +1740,7 @@ async fn retired_flow_cannot_clobber_reply_after_replacement_binds() {
      let target_a = Address::Socket("1.1.1.1:53".parse().unwrap());
      let target_b = Address::Socket("2.2.2.2:53".parse().unwrap());
      let id = FlowId {
@@ -8449,7 +8608,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: origin.clone(),
-@@ -1840,6 +1847,7 @@ async fn deliver_via_stale_arc_after_retire_does_not_send() {
+@@ -1840,6 +1848,7 @@ async fn deliver_via_stale_arc_after_retire_does_not_send() {
      let shared = session(&inner, wire.clone(), Arc::default());
      let reply: Arc<dyn UdpReply> = Arc::new(Client::default());
      let id = FlowId {
@@ -8457,7 +8616,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: Address::Socket("9.9.9.9:53".parse().unwrap()),
-@@ -1874,6 +1882,7 @@ async fn dropping_old_session_leaves_replacement_flow_in_nat_table() {
+@@ -1874,6 +1883,7 @@ async fn dropping_old_session_leaves_replacement_flow_in_nat_table() {
      let (_tunnel, inner) = inner();
      let old = session(&inner, Arc::default(), Arc::default());
      let id = FlowId {
@@ -8465,7 +8624,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: target(),
-@@ -1968,6 +1977,7 @@ async fn concurrent_session_for_racers_share_one_session_and_removal_leaves_repl
+@@ -1968,6 +1978,7 @@ async fn concurrent_session_for_racers_share_one_session_and_removal_leaves_repl
      assert_eq!(gate.dials.load(Ordering::SeqCst), 1);
  
      let id = FlowId {
@@ -8473,7 +8632,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: dst.clone(),
-@@ -2032,6 +2042,7 @@ async fn stale_establish_success_and_retired_session_cannot_bind_or_overwrite()
+@@ -2032,6 +2043,7 @@ async fn stale_establish_success_and_retired_session_cannot_bind_or_overwrite()
      let (_tunnel, inner) = inner();
      let shared = session(&inner, Arc::default(), Arc::default());
      let id = FlowId {
@@ -8481,7 +8640,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: Address::Socket("9.9.9.9:53".parse().unwrap()),
-@@ -2071,6 +2082,7 @@ async fn answered_flow_exact_fallback_and_multi_flow_read_only_owning_session()
+@@ -2071,6 +2083,7 @@ async fn answered_flow_exact_fallback_and_multi_flow_read_only_owning_session()
      let old = session(&inner, Arc::default(), Arc::default());
      let new = session(&inner, Arc::default(), Arc::default());
      let id = FlowId {
@@ -8489,7 +8648,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: target(),
-@@ -2096,6 +2108,7 @@ async fn answered_flow_exact_fallback_and_multi_flow_read_only_owning_session()
+@@ -2096,6 +2109,7 @@ async fn answered_flow_exact_fallback_and_multi_flow_read_only_owning_session()
  
      // Once `new` owns two flows, an unmatched reply address must NOT fall back.
      let second_id = FlowId {
@@ -8497,7 +8656,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: Address::Socket("9.9.9.9:53".parse().unwrap()),
-@@ -2114,6 +2127,7 @@ async fn concurrent_get_or_create_flow_merges_complementary_quic_fragments_plain
+@@ -2114,6 +2128,7 @@ async fn concurrent_get_or_create_flow_merges_complementary_quic_fragments_plain
      let dispatcher = Arc::new(quic_dispatcher());
      let reply: Arc<dyn UdpReply> = Arc::new(Client::default());
      let id = FlowId {
@@ -8505,7 +8664,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: Address::Socket("192.0.2.1:443".parse().unwrap()),
-@@ -2172,11 +2186,13 @@ async fn concurrent_get_or_create_flow_merges_complementary_quic_fragments_plain
+@@ -2172,11 +2187,13 @@ async fn concurrent_get_or_create_flow_merges_complementary_quic_fragments_plain
  async fn full_plain_table_existing_caller_does_not_evict() {
      let (_tunnel, inner) = inner();
      let existing_id = FlowId {
@@ -8519,7 +8678,7 @@ index 7e415a1..d3d1eff 100644
          src: SocketAddr::from(([10, 0, 1, 2], 2)),
          conn: 0,
          dst: target(),
-@@ -2189,6 +2205,7 @@ async fn full_plain_table_existing_caller_does_not_evict() {
+@@ -2189,6 +2206,7 @@ async fn full_plain_table_existing_caller_does_not_evict() {
          .get_or_create_flow(existing_id.clone(), pending_flow);
      for i in 2..MAX_FLOWS {
          let id = FlowId {
@@ -8527,7 +8686,7 @@ index 7e415a1..d3d1eff 100644
              src: SocketAddr::from(([10, 1, (i >> 8) as u8, (i & 0xff) as u8], 1000)),
              conn: 0,
              dst: target(),
-@@ -2216,6 +2233,7 @@ async fn a_flow_routes_with_the_options_of_the_runtime_it_began_in() {
+@@ -2216,6 +2234,7 @@ async fn a_flow_routes_with_the_options_of_the_runtime_it_began_in() {
      let reply: Arc<dyn UdpReply> = Arc::new(Client::default());
      let dst = target();
      let id = FlowId {
@@ -8535,7 +8694,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: dst.clone(),
-@@ -2259,6 +2277,7 @@ async fn close_all_after_admission_before_first_poll_blocks_establish() {
+@@ -2259,6 +2278,7 @@ async fn close_all_after_admission_before_first_poll_blocks_establish() {
      let reply: Arc<dyn UdpReply> = Arc::new(Client::default());
      let dst = target();
      let id = FlowId {
@@ -8543,7 +8702,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: dst.clone(),
-@@ -2584,6 +2603,7 @@ async fn plain_session_early_receive_exit_does_not_publish_dead_slot() {
+@@ -2584,6 +2604,7 @@ async fn plain_session_early_receive_exit_does_not_publish_dead_slot() {
      assert_eq!(sink.requests.load(Ordering::SeqCst), 2);
      assert!(!healthy.closed.load(Ordering::SeqCst));
      let id = FlowId {
@@ -8551,7 +8710,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: dst.clone(),
-@@ -2644,6 +2664,7 @@ fn start_scanner_runs_on_bound_handle_outside_runtime() {
+@@ -2644,6 +2665,7 @@ fn start_scanner_runs_on_bound_handle_outside_runtime() {
      let inner = tunnel.inner().clone();
  
      let id = FlowId {
@@ -8559,7 +8718,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: target(),
-@@ -2685,6 +2706,7 @@ async fn session_restore_entries_reclaim_on_flow_retire_and_promote_collisions()
+@@ -2685,6 +2707,7 @@ async fn session_restore_entries_reclaim_on_flow_retire_and_promote_collisions()
          let origin = Address::Socket(SocketAddr::from(([198, 18, 0, i], 443)));
          let real = Address::Socket(SocketAddr::from(([93, 184, 216, i], 443)));
          let id = FlowId {
@@ -8567,7 +8726,7 @@ index 7e415a1..d3d1eff 100644
              src: source(),
              conn: 0,
              dst: origin.clone(),
-@@ -2720,6 +2742,7 @@ async fn session_restore_entries_reclaim_on_flow_retire_and_promote_collisions()
+@@ -2720,6 +2743,7 @@ async fn session_restore_entries_reclaim_on_flow_retire_and_promote_collisions()
      let fake_b = [198, 18, 1, 2];
      let bind_one = |origin_ip: [u8; 4], port: u16| {
          let id = FlowId {
@@ -8575,7 +8734,7 @@ index 7e415a1..d3d1eff 100644
              src: source(),
              conn: 0,
              dst: Address::Socket(SocketAddr::from((origin_ip, port))),
-@@ -3727,6 +3750,7 @@ async fn a_lookup_and_the_session_after_it_share_one_deadline() {
+@@ -3727,6 +3751,7 @@ async fn a_lookup_and_the_session_after_it_share_one_deadline() {
      let runtime = test_runtime(&tunnel, &inner, Arc::new(slow));
      let dst = Address::new("slow.test", 53);
      let id = FlowId {
@@ -8583,7 +8742,7 @@ index 7e415a1..d3d1eff 100644
          src: source(),
          conn: 0,
          dst: dst.clone(),
-@@ -3898,6 +3922,7 @@ async fn a_failed_adopted_receive_records_why_the_session_ended() {
+@@ -3898,6 +3923,7 @@ async fn a_failed_adopted_receive_records_why_the_session_ended() {
  /// A flow bound to `session` with one datagram waiting for its flush.
  fn bound_with_a_queued_datagram(inner: &Inner, session: &Arc<Session>) -> BoundFlow {
      let id = FlowId {
@@ -8592,7 +8751,7 @@ index 7e415a1..d3d1eff 100644
          conn: 0,
          dst: Address::Socket("9.9.9.9:53".parse().unwrap()),
 diff --git a/schema/api.json b/schema/api.json
-index 580dc7a..f511702 100644
+index 580dc7ac..f5117029 100644
 --- a/schema/api.json
 +++ b/schema/api.json
 @@ -2437,7 +2437,10 @@
@@ -8620,7 +8779,7 @@ index 580dc7a..f511702 100644
      "FindProcessMode": {
        "type": "string",
 diff --git a/schema/config-schema.json b/schema/config-schema.json
-index ca1619c..f494616 100644
+index ca1619c0..f494616d 100644
 --- a/schema/config-schema.json
 +++ b/schema/config-schema.json
 @@ -13,6 +13,7 @@
@@ -8648,7 +8807,7 @@ index ca1619c..f494616 100644
        "geosite-matcher",
        "etag-support"
 diff --git a/tools/bench/src/main.rs b/tools/bench/src/main.rs
-index da69f75..e6f4f3a 100644
+index da69f758..e6f4f3a1 100644
 --- a/tools/bench/src/main.rs
 +++ b/tools/bench/src/main.rs
 @@ -469,6 +469,26 @@ fn seconds(value: f64) -> Duration {
@@ -8697,7 +8856,7 @@ index da69f75..e6f4f3a 100644
      let mihomo = match mihomo {
          Some(m) => m,
 diff --git a/tools/bench/src/plan.rs b/tools/bench/src/plan.rs
-index 947ab50..cf9b1dc 100644
+index 947ab501..cf9b1dce 100644
 --- a/tools/bench/src/plan.rs
 +++ b/tools/bench/src/plan.rs
 @@ -118,6 +118,8 @@ impl Plan {
@@ -8710,7 +8869,7 @@ index 947ab50..cf9b1dc 100644
                      })
                      .copied()
 diff --git a/tools/bench/src/stream.rs b/tools/bench/src/stream.rs
-index 741e9f6..d0da2f3 100644
+index 741e9f68..d0da2f37 100644
 --- a/tools/bench/src/stream.rs
 +++ b/tools/bench/src/stream.rs
 @@ -58,7 +58,7 @@ struct Flows {
@@ -8764,7 +8923,7 @@ index 741e9f6..d0da2f3 100644
      }
  }
 diff --git a/vendor/PATCHES.md b/vendor/PATCHES.md
-index 8be5a2a..74cf2d1 100644
+index 8be5a2a6..74cf2d1f 100644
 --- a/vendor/PATCHES.md
 +++ b/vendor/PATCHES.md
 @@ -941,9 +941,9 @@ The package archive checksum is `b52fd3255258d26fac7264ab5a76b53c13367136dc011d3
@@ -8791,7 +8950,7 @@ index 8be5a2a..74cf2d1 100644
 +  OpenSSH's mpint encoding omits leading zero bytes. The decoder restores those bytes before
 +  handing the scalar to the curve implementation.
 diff --git a/vendor/UPSTREAM.sha256 b/vendor/UPSTREAM.sha256
-index 3939a87..ee22588 100644
+index 3939a872..ee225885 100644
 --- a/vendor/UPSTREAM.sha256
 +++ b/vendor/UPSTREAM.sha256
 @@ -2911,3 +2911,122 @@ a1b59f81e160c317ba23feff65407eca10d2a59b8d790e0ac43739b606948236  cpufeatures/sr
@@ -8918,7 +9077,7 @@ index 3939a87..ee22588 100644
 +e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ssh-key/tests/scratch/.gitkeep
 +985d6ebeb427665f592c0ef356dd1761d708c3fd94a702b7f48cbae27874a61b  ssh-key/tests/sshsig.rs
 diff --git a/vendor/h2/src/codec/mod.rs b/vendor/h2/src/codec/mod.rs
-index 606b6e7..c07a2a6 100644
+index 606b6e71..c07a2a68 100644
 --- a/vendor/h2/src/codec/mod.rs
 +++ b/vendor/h2/src/codec/mod.rs
 @@ -103,6 +103,7 @@ where
@@ -8930,7 +9089,7 @@ index 606b6e7..c07a2a6 100644
  where
      W: AsyncWrite + Send + Unpin + 'static,
 diff --git a/vendor/h2/src/proto/streams/send.rs b/vendor/h2/src/proto/streams/send.rs
-index 781fa56..b69a1a7 100644
+index 781fa563..b69a1a7b 100644
 --- a/vendor/h2/src/proto/streams/send.rs
 +++ b/vendor/h2/src/proto/streams/send.rs
 @@ -210,6 +210,7 @@ impl Send {
@@ -8950,7 +9109,7 @@ index 781fa56..b69a1a7 100644
          {
              self.prioritize.direct_consume(padding.into(), stream);
 diff --git a/vendor/h3/src/connection.rs b/vendor/h3/src/connection.rs
-index e893b81..6ad9347 100644
+index e893b81d..6ad93472 100644
 --- a/vendor/h3/src/connection.rs
 +++ b/vendor/h3/src/connection.rs
 @@ -483,6 +483,7 @@ where
@@ -8962,7 +9121,7 @@ index e893b81..6ad9347 100644
                          Some(s.header_limit(self.config.settings.max_field_section_size));
                  }
 diff --git a/vendor/h3/src/server/connection.rs b/vendor/h3/src/server/connection.rs
-index d083353..10dd471 100644
+index d0833539..10dd471f 100644
 --- a/vendor/h3/src/server/connection.rs
 +++ b/vendor/h3/src/server/connection.rs
 @@ -124,6 +124,7 @@ where
@@ -8975,7 +9134,7 @@ index d083353..10dd471 100644
              None => {
 diff --git a/vendor/ssh-key/.cargo_vcs_info.json b/vendor/ssh-key/.cargo_vcs_info.json
 new file mode 100644
-index 0000000..02d6d26
+index 00000000..02d6d26f
 --- /dev/null
 +++ b/vendor/ssh-key/.cargo_vcs_info.json
 @@ -0,0 +1,6 @@
@@ -8988,7 +9147,7 @@ index 0000000..02d6d26
 \ No newline at end of file
 diff --git a/vendor/ssh-key/CHANGELOG.md b/vendor/ssh-key/CHANGELOG.md
 new file mode 100644
-index 0000000..269258f
+index 00000000..269258f5
 --- /dev/null
 +++ b/vendor/ssh-key/CHANGELOG.md
 @@ -0,0 +1,262 @@
@@ -9256,7 +9415,7 @@ index 0000000..269258f
 +- Initial release
 diff --git a/vendor/ssh-key/Cargo.lock b/vendor/ssh-key/Cargo.lock
 new file mode 100644
-index 0000000..055c6ec
+index 00000000..055c6ecc
 --- /dev/null
 +++ b/vendor/ssh-key/Cargo.lock
 @@ -0,0 +1,867 @@
@@ -10129,7 +10288,7 @@ index 0000000..055c6ec
 +checksum = "e13c156562582aa81c60cb29407084cdb54c4164760106ab78e6c5b0858cf64e"
 diff --git a/vendor/ssh-key/Cargo.toml b/vendor/ssh-key/Cargo.toml
 new file mode 100644
-index 0000000..4204c07
+index 00000000..4204c07c
 --- /dev/null
 +++ b/vendor/ssh-key/Cargo.toml
 @@ -0,0 +1,339 @@
@@ -10474,7 +10633,7 @@ index 0000000..4204c07
 +unused_qualifications = "warn"
 diff --git a/vendor/ssh-key/Cargo.toml.orig b/vendor/ssh-key/Cargo.toml.orig
 new file mode 100644
-index 0000000..ed7683d
+index 00000000..ed7683db
 --- /dev/null
 +++ b/vendor/ssh-key/Cargo.toml.orig
 @@ -0,0 +1,79 @@
@@ -10559,7 +10718,7 @@ index 0000000..ed7683d
 +all-features = true
 diff --git a/vendor/ssh-key/LICENSE-APACHE b/vendor/ssh-key/LICENSE-APACHE
 new file mode 100644
-index 0000000..78173fa
+index 00000000..78173fa2
 --- /dev/null
 +++ b/vendor/ssh-key/LICENSE-APACHE
 @@ -0,0 +1,201 @@
@@ -10766,7 +10925,7 @@ index 0000000..78173fa
 +limitations under the License.
 diff --git a/vendor/ssh-key/LICENSE-MIT b/vendor/ssh-key/LICENSE-MIT
 new file mode 100644
-index 0000000..11d1916
+index 00000000..11d19168
 --- /dev/null
 +++ b/vendor/ssh-key/LICENSE-MIT
 @@ -0,0 +1,25 @@
@@ -10797,7 +10956,7 @@ index 0000000..11d1916
 +DEALINGS IN THE SOFTWARE.
 diff --git a/vendor/ssh-key/README.md b/vendor/ssh-key/README.md
 new file mode 100644
-index 0000000..821091f
+index 00000000..821091f5
 --- /dev/null
 +++ b/vendor/ssh-key/README.md
 @@ -0,0 +1,124 @@
@@ -10927,7 +11086,7 @@ index 0000000..821091f
 +[PROTOCOL.u2f]: https://cvsweb.openbsd.org/src/usr.bin/ssh/PROTOCOL.u2f?annotate=HEAD
 diff --git a/vendor/ssh-key/src/algorithm.rs b/vendor/ssh-key/src/algorithm.rs
 new file mode 100644
-index 0000000..ac64492
+index 00000000..ac644928
 --- /dev/null
 +++ b/vendor/ssh-key/src/algorithm.rs
 @@ -0,0 +1,575 @@
@@ -11508,7 +11667,7 @@ index 0000000..ac64492
 +}
 diff --git a/vendor/ssh-key/src/algorithm/name.rs b/vendor/ssh-key/src/algorithm/name.rs
 new file mode 100644
-index 0000000..f2add80
+index 00000000..f2add806
 --- /dev/null
 +++ b/vendor/ssh-key/src/algorithm/name.rs
 @@ -0,0 +1,110 @@
@@ -11624,7 +11783,7 @@ index 0000000..f2add80
 +}
 diff --git a/vendor/ssh-key/src/authorized_keys.rs b/vendor/ssh-key/src/authorized_keys.rs
 new file mode 100644
-index 0000000..fe3f532
+index 00000000..fe3f5322
 --- /dev/null
 +++ b/vendor/ssh-key/src/authorized_keys.rs
 @@ -0,0 +1,409 @@
@@ -12039,7 +12198,7 @@ index 0000000..fe3f532
 +}
 diff --git a/vendor/ssh-key/src/certificate.rs b/vendor/ssh-key/src/certificate.rs
 new file mode 100644
-index 0000000..1a37ee5
+index 00000000..1a37ee57
 --- /dev/null
 +++ b/vendor/ssh-key/src/certificate.rs
 @@ -0,0 +1,612 @@
@@ -12657,7 +12816,7 @@ index 0000000..1a37ee5
 +}
 diff --git a/vendor/ssh-key/src/certificate/builder.rs b/vendor/ssh-key/src/certificate/builder.rs
 new file mode 100644
-index 0000000..84bb9e4
+index 00000000..84bb9e4a
 --- /dev/null
 +++ b/vendor/ssh-key/src/certificate/builder.rs
 @@ -0,0 +1,349 @@
@@ -13012,7 +13171,7 @@ index 0000000..84bb9e4
 +}
 diff --git a/vendor/ssh-key/src/certificate/cert_type.rs b/vendor/ssh-key/src/certificate/cert_type.rs
 new file mode 100644
-index 0000000..485aeb2
+index 00000000..485aeb2c
 --- /dev/null
 +++ b/vendor/ssh-key/src/certificate/cert_type.rs
 @@ -0,0 +1,69 @@
@@ -13087,7 +13246,7 @@ index 0000000..485aeb2
 +}
 diff --git a/vendor/ssh-key/src/certificate/field.rs b/vendor/ssh-key/src/certificate/field.rs
 new file mode 100644
-index 0000000..822a1c6
+index 00000000..822a1c61
 --- /dev/null
 +++ b/vendor/ssh-key/src/certificate/field.rs
 @@ -0,0 +1,90 @@
@@ -13183,7 +13342,7 @@ index 0000000..822a1c6
 +}
 diff --git a/vendor/ssh-key/src/certificate/options_map.rs b/vendor/ssh-key/src/certificate/options_map.rs
 new file mode 100644
-index 0000000..3fc43bc
+index 00000000..3fc43bc5
 --- /dev/null
 +++ b/vendor/ssh-key/src/certificate/options_map.rs
 @@ -0,0 +1,125 @@
@@ -13314,7 +13473,7 @@ index 0000000..3fc43bc
 +}
 diff --git a/vendor/ssh-key/src/certificate/signing_key.rs b/vendor/ssh-key/src/certificate/signing_key.rs
 new file mode 100644
-index 0000000..4858373
+index 00000000..48583738
 --- /dev/null
 +++ b/vendor/ssh-key/src/certificate/signing_key.rs
 @@ -0,0 +1,7 @@
@@ -13327,7 +13486,7 @@ index 0000000..4858373
 +use super::Builder;
 diff --git a/vendor/ssh-key/src/certificate/unix_time.rs b/vendor/ssh-key/src/certificate/unix_time.rs
 new file mode 100644
-index 0000000..636fe87
+index 00000000..636fe87a
 --- /dev/null
 +++ b/vendor/ssh-key/src/certificate/unix_time.rs
 @@ -0,0 +1,170 @@
@@ -13503,7 +13662,7 @@ index 0000000..636fe87
 +}
 diff --git a/vendor/ssh-key/src/comment.rs b/vendor/ssh-key/src/comment.rs
 new file mode 100644
-index 0000000..b6b71a5
+index 00000000..b6b71a52
 --- /dev/null
 +++ b/vendor/ssh-key/src/comment.rs
 @@ -0,0 +1,166 @@
@@ -13675,7 +13834,7 @@ index 0000000..b6b71a5
 +}
 diff --git a/vendor/ssh-key/src/dot_ssh.rs b/vendor/ssh-key/src/dot_ssh.rs
 new file mode 100644
-index 0000000..bd3f9e3
+index 00000000..bd3f9e3c
 --- /dev/null
 +++ b/vendor/ssh-key/src/dot_ssh.rs
 @@ -0,0 +1,156 @@
@@ -13837,7 +13996,7 @@ index 0000000..bd3f9e3
 +}
 diff --git a/vendor/ssh-key/src/error.rs b/vendor/ssh-key/src/error.rs
 new file mode 100644
-index 0000000..43c219a
+index 00000000..43c219a4
 --- /dev/null
 +++ b/vendor/ssh-key/src/error.rs
 @@ -0,0 +1,269 @@
@@ -14112,7 +14271,7 @@ index 0000000..43c219a
 +}
 diff --git a/vendor/ssh-key/src/fingerprint.rs b/vendor/ssh-key/src/fingerprint.rs
 new file mode 100644
-index 0000000..74d3faf
+index 00000000..74d3faf0
 --- /dev/null
 +++ b/vendor/ssh-key/src/fingerprint.rs
 @@ -0,0 +1,237 @@
@@ -14355,7 +14514,7 @@ index 0000000..74d3faf
 +}
 diff --git a/vendor/ssh-key/src/fingerprint/randomart.rs b/vendor/ssh-key/src/fingerprint/randomart.rs
 new file mode 100644
-index 0000000..c64d620
+index 00000000..c64d6206
 --- /dev/null
 +++ b/vendor/ssh-key/src/fingerprint/randomart.rs
 @@ -0,0 +1,113 @@
@@ -14474,7 +14633,7 @@ index 0000000..c64d620
 +}
 diff --git a/vendor/ssh-key/src/kdf.rs b/vendor/ssh-key/src/kdf.rs
 new file mode 100644
-index 0000000..5a66a8c
+index 00000000..5a66a8c9
 --- /dev/null
 +++ b/vendor/ssh-key/src/kdf.rs
 @@ -0,0 +1,198 @@
@@ -14678,7 +14837,7 @@ index 0000000..5a66a8c
 +}
 diff --git a/vendor/ssh-key/src/known_hosts.rs b/vendor/ssh-key/src/known_hosts.rs
 new file mode 100644
-index 0000000..4c265d5
+index 00000000..4c265d59
 --- /dev/null
 +++ b/vendor/ssh-key/src/known_hosts.rs
 @@ -0,0 +1,385 @@
@@ -15069,7 +15228,7 @@ index 0000000..4c265d5
 +}
 diff --git a/vendor/ssh-key/src/lib.rs b/vendor/ssh-key/src/lib.rs
 new file mode 100644
-index 0000000..820e701
+index 00000000..820e701b
 --- /dev/null
 +++ b/vendor/ssh-key/src/lib.rs
 @@ -0,0 +1,181 @@
@@ -15256,7 +15415,7 @@ index 0000000..820e701
 +};
 diff --git a/vendor/ssh-key/src/ppk.rs b/vendor/ssh-key/src/ppk.rs
 new file mode 100644
-index 0000000..a7efd6f
+index 00000000..a7efd6f1
 --- /dev/null
 +++ b/vendor/ssh-key/src/ppk.rs
 @@ -0,0 +1,558 @@
@@ -15820,7 +15979,7 @@ index 0000000..a7efd6f
 +}
 diff --git a/vendor/ssh-key/src/private.rs b/vendor/ssh-key/src/private.rs
 new file mode 100644
-index 0000000..a7bf4a2
+index 00000000..a7bf4a2a
 --- /dev/null
 +++ b/vendor/ssh-key/src/private.rs
 @@ -0,0 +1,1050 @@
@@ -16876,7 +17035,7 @@ index 0000000..a7bf4a2
 +}
 diff --git a/vendor/ssh-key/src/private/dsa.rs b/vendor/ssh-key/src/private/dsa.rs
 new file mode 100644
-index 0000000..186b34e
+index 00000000..186b34ee
 --- /dev/null
 +++ b/vendor/ssh-key/src/private/dsa.rs
 @@ -0,0 +1,283 @@
@@ -17165,7 +17324,7 @@ index 0000000..186b34e
 +}
 diff --git a/vendor/ssh-key/src/private/ecdsa.rs b/vendor/ssh-key/src/private/ecdsa.rs
 new file mode 100644
-index 0000000..3e972de
+index 00000000..3e972de5
 --- /dev/null
 +++ b/vendor/ssh-key/src/private/ecdsa.rs
 @@ -0,0 +1,387 @@
@@ -17558,7 +17717,7 @@ index 0000000..3e972de
 +}
 diff --git a/vendor/ssh-key/src/private/ed25519.rs b/vendor/ssh-key/src/private/ed25519.rs
 new file mode 100644
-index 0000000..56400ef
+index 00000000..56400ef4
 --- /dev/null
 +++ b/vendor/ssh-key/src/private/ed25519.rs
 @@ -0,0 +1,329 @@
@@ -17893,7 +18052,7 @@ index 0000000..56400ef
 +}
 diff --git a/vendor/ssh-key/src/private/keypair.rs b/vendor/ssh-key/src/private/keypair.rs
 new file mode 100644
-index 0000000..f187bba
+index 00000000..f187bbaf
 --- /dev/null
 +++ b/vendor/ssh-key/src/private/keypair.rs
 @@ -0,0 +1,469 @@
@@ -18368,7 +18527,7 @@ index 0000000..f187bba
 +}
 diff --git a/vendor/ssh-key/src/private/opaque.rs b/vendor/ssh-key/src/private/opaque.rs
 new file mode 100644
-index 0000000..2b059e4
+index 00000000..2b059e4f
 --- /dev/null
 +++ b/vendor/ssh-key/src/private/opaque.rs
 @@ -0,0 +1,175 @@
@@ -18549,7 +18708,7 @@ index 0000000..2b059e4
 +}
 diff --git a/vendor/ssh-key/src/private/rsa.rs b/vendor/ssh-key/src/private/rsa.rs
 new file mode 100644
-index 0000000..44e66bd
+index 00000000..44e66bd3
 --- /dev/null
 +++ b/vendor/ssh-key/src/private/rsa.rs
 @@ -0,0 +1,321 @@
@@ -18876,7 +19035,7 @@ index 0000000..44e66bd
 +}
 diff --git a/vendor/ssh-key/src/private/sk.rs b/vendor/ssh-key/src/private/sk.rs
 new file mode 100644
-index 0000000..2a58029
+index 00000000..2a580296
 --- /dev/null
 +++ b/vendor/ssh-key/src/private/sk.rs
 @@ -0,0 +1,200 @@
@@ -19082,7 +19241,7 @@ index 0000000..2a58029
 +}
 diff --git a/vendor/ssh-key/src/public.rs b/vendor/ssh-key/src/public.rs
 new file mode 100644
-index 0000000..9dd0b10
+index 00000000..9dd0b106
 --- /dev/null
 +++ b/vendor/ssh-key/src/public.rs
 @@ -0,0 +1,519 @@
@@ -19607,7 +19766,7 @@ index 0000000..9dd0b10
 +}
 diff --git a/vendor/ssh-key/src/public/dsa.rs b/vendor/ssh-key/src/public/dsa.rs
 new file mode 100644
-index 0000000..d34bb65
+index 00000000..d34bb65a
 --- /dev/null
 +++ b/vendor/ssh-key/src/public/dsa.rs
 @@ -0,0 +1,156 @@
@@ -19769,7 +19928,7 @@ index 0000000..d34bb65
 +}
 diff --git a/vendor/ssh-key/src/public/ecdsa.rs b/vendor/ssh-key/src/public/ecdsa.rs
 new file mode 100644
-index 0000000..f79bf1d
+index 00000000..f79bf1d6
 --- /dev/null
 +++ b/vendor/ssh-key/src/public/ecdsa.rs
 @@ -0,0 +1,208 @@
@@ -19983,7 +20142,7 @@ index 0000000..f79bf1d
 +impl_ecdsa_for_curve!(p521, "p521", NistP521);
 diff --git a/vendor/ssh-key/src/public/ed25519.rs b/vendor/ssh-key/src/public/ed25519.rs
 new file mode 100644
-index 0000000..f09f7e7
+index 00000000..f09f7e72
 --- /dev/null
 +++ b/vendor/ssh-key/src/public/ed25519.rs
 @@ -0,0 +1,119 @@
@@ -20108,7 +20267,7 @@ index 0000000..f09f7e7
 +}
 diff --git a/vendor/ssh-key/src/public/key_data.rs b/vendor/ssh-key/src/public/key_data.rs
 new file mode 100644
-index 0000000..5924ca9
+index 00000000..5924ca98
 --- /dev/null
 +++ b/vendor/ssh-key/src/public/key_data.rs
 @@ -0,0 +1,401 @@
@@ -20515,7 +20674,7 @@ index 0000000..5924ca9
 +}
 diff --git a/vendor/ssh-key/src/public/opaque.rs b/vendor/ssh-key/src/public/opaque.rs
 new file mode 100644
-index 0000000..4cd58cf
+index 00000000..4cd58cf0
 --- /dev/null
 +++ b/vendor/ssh-key/src/public/opaque.rs
 @@ -0,0 +1,97 @@
@@ -20618,7 +20777,7 @@ index 0000000..4cd58cf
 +}
 diff --git a/vendor/ssh-key/src/public/rsa.rs b/vendor/ssh-key/src/public/rsa.rs
 new file mode 100644
-index 0000000..8c2d8c1
+index 00000000..8c2d8c1a
 --- /dev/null
 +++ b/vendor/ssh-key/src/public/rsa.rs
 @@ -0,0 +1,152 @@
@@ -20776,7 +20935,7 @@ index 0000000..8c2d8c1
 +}
 diff --git a/vendor/ssh-key/src/public/sk.rs b/vendor/ssh-key/src/public/sk.rs
 new file mode 100644
-index 0000000..c1ca4fb
+index 00000000..c1ca4fb8
 --- /dev/null
 +++ b/vendor/ssh-key/src/public/sk.rs
 @@ -0,0 +1,218 @@
@@ -21000,7 +21159,7 @@ index 0000000..c1ca4fb
 +}
 diff --git a/vendor/ssh-key/src/public/ssh_format.rs b/vendor/ssh-key/src/public/ssh_format.rs
 new file mode 100644
-index 0000000..eca96eb
+index 00000000..eca96ebc
 --- /dev/null
 +++ b/vendor/ssh-key/src/public/ssh_format.rs
 @@ -0,0 +1,194 @@
@@ -21200,7 +21359,7 @@ index 0000000..eca96eb
 +}
 diff --git a/vendor/ssh-key/src/signature.rs b/vendor/ssh-key/src/signature.rs
 new file mode 100644
-index 0000000..db132c3
+index 00000000..db132c31
 --- /dev/null
 +++ b/vendor/ssh-key/src/signature.rs
 @@ -0,0 +1,1039 @@
@@ -22245,7 +22404,7 @@ index 0000000..db132c3
 +}
 diff --git a/vendor/ssh-key/src/sshsig.rs b/vendor/ssh-key/src/sshsig.rs
 new file mode 100644
-index 0000000..4cdf59b
+index 00000000..4cdf59b8
 --- /dev/null
 +++ b/vendor/ssh-key/src/sshsig.rs
 @@ -0,0 +1,475 @@
@@ -22726,7 +22885,7 @@ index 0000000..4cdf59b
 +}
 diff --git a/vendor/ssh-key/tests/algorithm_name.rs b/vendor/ssh-key/tests/algorithm_name.rs
 new file mode 100644
-index 0000000..b7c52e4
+index 00000000..b7c52e40
 --- /dev/null
 +++ b/vendor/ssh-key/tests/algorithm_name.rs
 @@ -0,0 +1,56 @@
@@ -22788,7 +22947,7 @@ index 0000000..b7c52e4
 +}
 diff --git a/vendor/ssh-key/tests/authorized_keys.rs b/vendor/ssh-key/tests/authorized_keys.rs
 new file mode 100644
-index 0000000..ff617ed
+index 00000000..ff617ed9
 --- /dev/null
 +++ b/vendor/ssh-key/tests/authorized_keys.rs
 @@ -0,0 +1,67 @@
@@ -22861,7 +23020,7 @@ index 0000000..ff617ed
 +}
 diff --git a/vendor/ssh-key/tests/certificate.rs b/vendor/ssh-key/tests/certificate.rs
 new file mode 100644
-index 0000000..f83c164
+index 00000000..f83c164f
 --- /dev/null
 +++ b/vendor/ssh-key/tests/certificate.rs
 @@ -0,0 +1,434 @@
@@ -23301,7 +23460,7 @@ index 0000000..f83c164
 +}
 diff --git a/vendor/ssh-key/tests/certificate_builder.rs b/vendor/ssh-key/tests/certificate_builder.rs
 new file mode 100644
-index 0000000..17632d9
+index 00000000..17632d9b
 --- /dev/null
 +++ b/vendor/ssh-key/tests/certificate_builder.rs
 @@ -0,0 +1,211 @@
@@ -23518,7 +23677,7 @@ index 0000000..17632d9
 +}
 diff --git a/vendor/ssh-key/tests/dot_ssh.rs b/vendor/ssh-key/tests/dot_ssh.rs
 new file mode 100644
-index 0000000..9e517aa
+index 00000000..9e517aab
 --- /dev/null
 +++ b/vendor/ssh-key/tests/dot_ssh.rs
 @@ -0,0 +1,52 @@
@@ -23576,7 +23735,7 @@ index 0000000..9e517aa
 +}
 diff --git a/vendor/ssh-key/tests/encrypted_private_key.rs b/vendor/ssh-key/tests/encrypted_private_key.rs
 new file mode 100644
-index 0000000..c048df7
+index 00000000..c048df73
 --- /dev/null
 +++ b/vendor/ssh-key/tests/encrypted_private_key.rs
 @@ -0,0 +1,496 @@
@@ -24078,7 +24237,7 @@ index 0000000..c048df7
 +}
 diff --git a/vendor/ssh-key/tests/examples/authorized_keys b/vendor/ssh-key/tests/examples/authorized_keys
 new file mode 100644
-index 0000000..554a6c4
+index 00000000..554a6c4c
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/authorized_keys
 @@ -0,0 +1,31 @@
@@ -24114,8 +24273,8 @@ index 0000000..554a6c4
 +# Public key with a comment that contains multiple spaces
 +ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBN76zuqnjypL54/w4763l7q1Sn3IBYHptJ5wcYfEWkzeNTvpexr05Z18m2yPT2SWRd1JJ8Aj5TYidG9MdSS5J78= hello world this is a long comment
 diff --git a/vendor/ssh-key/tests/examples/generate.sh b/vendor/ssh-key/tests/examples/generate.sh
-new file mode 100644
-index 0000000..cc2d70e
+new file mode 100755
+index 00000000..cc2d70e3
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/generate.sh
 @@ -0,0 +1,14 @@
@@ -24135,7 +24294,7 @@ index 0000000..cc2d70e
 +ssh-keygen -t rsa -b 4096 -f id_rsa_4096 -C user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_dsa_1024 b/vendor/ssh-key/tests/examples/id_dsa_1024
 new file mode 100644
-index 0000000..b414ee2
+index 00000000..b414ee25
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_dsa_1024
 @@ -0,0 +1,21 @@
@@ -24162,14 +24321,14 @@ index 0000000..b414ee2
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_dsa_1024-cert.pub b/vendor/ssh-key/tests/examples/id_dsa_1024-cert.pub
 new file mode 100644
-index 0000000..c33972d
+index 00000000..c33972dd
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_dsa_1024-cert.pub
 @@ -0,0 +1 @@
 +ssh-dss-cert-v01@openssh.com AAAAHHNzaC1kc3MtY2VydC12MDFAb3BlbnNzaC5jb20AAAAgb6UUNOel9C6CnoLpzrqm3TmZRFmHbkxSmus9tQ35W4UAAACBANw9iSUO2UYhFMssjUgW46URqv8bBrDgHeF8HLBOWBvKuXF2Rx2J/XyhgX48SOLMuv0hcPaejlyLarabnF9F2V4dkpPpZSJ+7luHmxEjNxwhsdtg8UteXAWkeCzrQ6MvRJZHcDBjYh56KGvslbFnJsGLXlI4PQCyl6awNImwYGilAAAAFQCJGBU3hZf+QtP9Jh/nbfNlhFu7hwAAAIBHObOQioQVRm3HsVb7mOy3FVKhcLoLO3qoG9gTkd4KeuehtFAC3+rckiX7xSCnE/5BBKdL7VP9WRXac2Nlr9Pwl3e7zPut96wrCHt/TZX6vkfXKkbpUIj5zSqfvyNrWKaYJkfzwAQwrXNS1Hol676Ud/DDEn2oatdEhkS3beWHXAAAAIBgQqaz/YYTRMshzMzYcZ4lqgvgmA55y6v0h39e8HH2A5dwNS6sPUw2jyna+le0dceNRJifFld1J+WYM0vmquSr11DDavgEidOSaXwfMvPPPJqLmbzdtT16N+Gij9U9STQTHPQcQ3xnNNHgQAStzZJbhLOVbDDDo5BO7LMUALDfSAAAAAAAAAAAAAAAAQAAAANkc2EAAAAAAAAAAGJHj+AAAAAA9NAo4AAAAAAAAACCAAAAFXBlcm1pdC1YMTEtZm9yd2FyZGluZwAAAAAAAAAXcGVybWl0LWFnZW50LWZvcndhcmRpbmcAAAAAAAAAFnBlcm1pdC1wb3J0LWZvcndhcmRpbmcAAAAAAAAACnBlcm1pdC1wdHkAAAAAAAAADnBlcm1pdC11c2VyLXJjAAAAAAAAAAAAAAAzAAAAC3NzaC1lZDI1NTE5AAAAILM+rvN+ot98qgEN796jTiQfZfG1KaT0PtFDJ/XFSqtiAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEA9a5kGt2h1rvHnsvHgIHipT0Oa67mkc02hqFGoHiLOAZm7+CA4eo3pyDTJw8x3jZly3L5w9o1TzGvJ4msCtG0E user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_dsa_1024.ppk b/vendor/ssh-key/tests/examples/id_dsa_1024.ppk
 new file mode 100644
-index 0000000..879a62e
+index 00000000..879a62e5
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_dsa_1024.ppk
 @@ -0,0 +1,17 @@
@@ -24192,14 +24351,14 @@ index 0000000..879a62e
 +Private-MAC: c81aa8c9184f65cadf48deefc7866ed98b66dc887dd1553068aac804c7f35705
 diff --git a/vendor/ssh-key/tests/examples/id_dsa_1024.pub b/vendor/ssh-key/tests/examples/id_dsa_1024.pub
 new file mode 100644
-index 0000000..d40922d
+index 00000000..d40922d0
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_dsa_1024.pub
 @@ -0,0 +1 @@
 +ssh-dss AAAAB3NzaC1kc3MAAACBANw9iSUO2UYhFMssjUgW46URqv8bBrDgHeF8HLBOWBvKuXF2Rx2J/XyhgX48SOLMuv0hcPaejlyLarabnF9F2V4dkpPpZSJ+7luHmxEjNxwhsdtg8UteXAWkeCzrQ6MvRJZHcDBjYh56KGvslbFnJsGLXlI4PQCyl6awNImwYGilAAAAFQCJGBU3hZf+QtP9Jh/nbfNlhFu7hwAAAIBHObOQioQVRm3HsVb7mOy3FVKhcLoLO3qoG9gTkd4KeuehtFAC3+rckiX7xSCnE/5BBKdL7VP9WRXac2Nlr9Pwl3e7zPut96wrCHt/TZX6vkfXKkbpUIj5zSqfvyNrWKaYJkfzwAQwrXNS1Hol676Ud/DDEn2oatdEhkS3beWHXAAAAIBgQqaz/YYTRMshzMzYcZ4lqgvgmA55y6v0h39e8HH2A5dwNS6sPUw2jyna+le0dceNRJifFld1J+WYM0vmquSr11DDavgEidOSaXwfMvPPPJqLmbzdtT16N+Gij9U9STQTHPQcQ3xnNNHgQAStzZJbhLOVbDDDo5BO7LMUALDfSA== user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_dsa_1024_enc.ppk b/vendor/ssh-key/tests/examples/id_dsa_1024_enc.ppk
 new file mode 100644
-index 0000000..f3228b9
+index 00000000..f3228b9d
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_dsa_1024_enc.ppk
 @@ -0,0 +1,22 @@
@@ -24227,7 +24386,7 @@ index 0000000..f3228b9
 +Private-MAC: fe48b75517f8d060232a6771846fdab826b447b8b0982e56dc210554824acdbf
 diff --git a/vendor/ssh-key/tests/examples/id_ecdsa_p256 b/vendor/ssh-key/tests/examples/id_ecdsa_p256
 new file mode 100644
-index 0000000..0c26995
+index 00000000..0c26995b
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ecdsa_p256
 @@ -0,0 +1,9 @@
@@ -24242,14 +24401,14 @@ index 0000000..0c26995
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ecdsa_p256-cert.pub b/vendor/ssh-key/tests/examples/id_ecdsa_p256-cert.pub
 new file mode 100644
-index 0000000..4769853
+index 00000000..4769853f
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ecdsa_p256-cert.pub
 @@ -0,0 +1 @@
 +ecdsa-sha2-nistp256-cert-v01@openssh.com AAAAKGVjZHNhLXNoYTItbmlzdHAyNTYtY2VydC12MDFAb3BlbnNzaC5jb20AAAAgZBJzVkJPUyTSRHpKR/MzGrek4PEGgKoSP0LhLueu15kAAAAIbmlzdHAyNTYAAABBBHwf2HMM5TRXvo2SQJjsNkiDD5KqiiNjrGVv3UUh+mMT5RHxiRtOnlqvjhQtBq0VpmpCV/PwUdhOig4vkbqAcEcAAAAAAAAAAAAAAAIAAAAOZWNkc2EtbmlzdHAyNTYAAAAUAAAAEGhvc3QuZXhhbXBsZS5jb20AAAAAYkowRgAAAAD00slGAAAAAAAAAAAAAAAAAAAAMwAAAAtzc2gtZWQyNTUxOQAAACCzPq7zfqLffKoBDe/eo04kH2XxtSmk9D7RQyf1xUqrYgAAAFMAAAALc3NoLWVkMjU1MTkAAABAMKGSXD1fMVh1N5fqBX20M7U9UPX06h0B+1jGV0soYNiORAUGGAQKWiOslk/xz7hhcnqwaDRG7+5eJTcPbnHqAA== user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_ecdsa_p256.ppk b/vendor/ssh-key/tests/examples/id_ecdsa_p256.ppk
 new file mode 100644
-index 0000000..a393680
+index 00000000..a3936805
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ecdsa_p256.ppk
 @@ -0,0 +1,10 @@
@@ -24265,14 +24424,14 @@ index 0000000..a393680
 +Private-MAC: 4df1d2227cb63bbbaf0821816cb82afffc2c97163d22afb114f68621a55b07c7
 diff --git a/vendor/ssh-key/tests/examples/id_ecdsa_p256.pub b/vendor/ssh-key/tests/examples/id_ecdsa_p256.pub
 new file mode 100644
-index 0000000..eef4097
+index 00000000..eef40971
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ecdsa_p256.pub
 @@ -0,0 +1 @@
 +ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBHwf2HMM5TRXvo2SQJjsNkiDD5KqiiNjrGVv3UUh+mMT5RHxiRtOnlqvjhQtBq0VpmpCV/PwUdhOig4vkbqAcEc= user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_ecdsa_p256_enc.ppk b/vendor/ssh-key/tests/examples/id_ecdsa_p256_enc.ppk
 new file mode 100644
-index 0000000..11dbb10
+index 00000000..11dbb105
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ecdsa_p256_enc.ppk
 @@ -0,0 +1,15 @@
@@ -24293,7 +24452,7 @@ index 0000000..11dbb10
 +Private-MAC: 40a65df11818f2967620fa620571fb153a3df74972048af64f253112a0f87722
 diff --git a/vendor/ssh-key/tests/examples/id_ecdsa_p384 b/vendor/ssh-key/tests/examples/id_ecdsa_p384
 new file mode 100644
-index 0000000..054dc84
+index 00000000..054dc844
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ecdsa_p384
 @@ -0,0 +1,10 @@
@@ -24309,14 +24468,14 @@ index 0000000..054dc84
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ecdsa_p384.pub b/vendor/ssh-key/tests/examples/id_ecdsa_p384.pub
 new file mode 100644
-index 0000000..5d270b9
+index 00000000..5d270b98
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ecdsa_p384.pub
 @@ -0,0 +1 @@
 +ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBC5ugtxUB/EEoREXx8BbGZPDzrPbJfrmi6FpUCpP+TldmtNrVD6AFP8V1wjiHwn1hapt+tV1t5uUNBi4YZjZvNmwf/+TmbFdQ9NO+usuVrezPP+ICyQrPgtYr5bHWEHsQQ== user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_ecdsa_p521 b/vendor/ssh-key/tests/examples/id_ecdsa_p521
 new file mode 100644
-index 0000000..3dc6b67
+index 00000000..3dc6b672
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ecdsa_p521
 @@ -0,0 +1,12 @@
@@ -24334,14 +24493,14 @@ index 0000000..3dc6b67
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ecdsa_p521.pub b/vendor/ssh-key/tests/examples/id_ecdsa_p521.pub
 new file mode 100644
-index 0000000..5aa738c
+index 00000000..5aa738c7
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ecdsa_p521.pub
 @@ -0,0 +1 @@
 +ecdsa-sha2-nistp521 AAAAE2VjZHNhLXNoYTItbmlzdHA1MjEAAAAIbmlzdHA1MjEAAACFBAFhNpNPGSsj2WH79EyBhBZgAs6ix9GLIK0BjQRu8GjT6CUP1OnxfKZpOoVUwyaabZ9XYqL5osuHl9SyAd5CHT3MWAEDy5R6hYu3eD34Y/gpUdlvkaeSXX4rqtJuR+Py+lsHyCcoSKRCO3UNetK4tpLWbd7K7FOFCGsf0baCyikciNY3Yg== user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519 b/vendor/ssh-key/tests/examples/id_ed25519
 new file mode 100644
-index 0000000..5c4e7b1
+index 00000000..5c4e7b10
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519
 @@ -0,0 +1,7 @@
@@ -24354,35 +24513,35 @@ index 0000000..5c4e7b1
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519-cert-badsig.pub b/vendor/ssh-key/tests/examples/id_ed25519-cert-badsig.pub
 new file mode 100644
-index 0000000..8e9e3c6
+index 00000000..8e9e3c6c
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519-cert-badsig.pub
 @@ -0,0 +1 @@
 +ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAIAYkJPGaYen7NK8MwZwWmNAyRaFNsc86AU9NObU2cM2uAAAAILM+rvN+ot98qgEN796jTiQfZfG1KaT0PtFDJ/XFSqtiAAAAAAAAAAAAAAACAAAAB2VkMjU1MTkAAAAUAAAAEGhvc3QuZXhhbXBsZS5vcmcAAAAAYkx3NwAAAAB8DuY3AAAAAAAAAAAAAAAAAAAAMwAAAAtzc2gtZWQyNTUxOQAAACCzPq7zfqLffKoBDe/eo04kH2XxtSmk9D7RQyf1xUqrYgAAAFMAAAALc3NoLWVkMjU1MTkAAABApVXBNiYPlPoa1BYH5G4NP9XtjTMZlm7HO5GdbLSvvAw5Vdob7Ka+23hB7isJKHYtzFGGSKXAqxp/Zi8REbCaAw== user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519-cert-with-p256-ca.pub b/vendor/ssh-key/tests/examples/id_ed25519-cert-with-p256-ca.pub
 new file mode 100644
-index 0000000..6201f74
+index 00000000..6201f74c
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519-cert-with-p256-ca.pub
 @@ -0,0 +1 @@
 +ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAIE7x9ln6uZLLkfXM8iatrnAAuytVHeCznU8VlEgx7TvLAAAAILM+rvN+ot98qgEN796jTiQfZfG1KaT0PtFDJ/XFSqtiAAAAAAAAAAAAAAABAAAAFGVkMjU1MTktd2l0aC1wMjU2LWNhAAAAAAAAAABiUZm7AAAAAPTaMrsAAAAAAAAAggAAABVwZXJtaXQtWDExLWZvcndhcmRpbmcAAAAAAAAAF3Blcm1pdC1hZ2VudC1mb3J3YXJkaW5nAAAAAAAAABZwZXJtaXQtcG9ydC1mb3J3YXJkaW5nAAAAAAAAAApwZXJtaXQtcHR5AAAAAAAAAA5wZXJtaXQtdXNlci1yYwAAAAAAAAAAAAAAaAAAABNlY2RzYS1zaGEyLW5pc3RwMjU2AAAACG5pc3RwMjU2AAAAQQR8H9hzDOU0V76NkkCY7DZIgw+SqoojY6xlb91FIfpjE+UR8YkbTp5ar44ULQatFaZqQlfz8FHYTooOL5G6gHBHAAAAZAAAABNlY2RzYS1zaGEyLW5pc3RwMjU2AAAASQAAACEA/0Cwxhkac5AeNYE958j8GgvmkIESDH1TE7QYIqxsFsIAAAAgTEw8WVjlz8AnvyaKGOUELMpyFFJagtD2JFAIAJvilrc= user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519-cert-with-rsa-ca.pub b/vendor/ssh-key/tests/examples/id_ed25519-cert-with-rsa-ca.pub
 new file mode 100644
-index 0000000..5a0c155
+index 00000000..5a0c155a
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519-cert-with-rsa-ca.pub
 @@ -0,0 +1 @@
 +ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAIDG45tSWpvNVTj7LUy9Vqz+LBxVsVsj5km8OIl+yUctjAAAAILM+rvN+ot98qgEN796jTiQfZfG1KaT0PtFDJ/XFSqtiAAAAAAAAAAAAAAABAAAAE2VkMjU1MTktd2l0aC1yc2EtY2EAAAAAAAAAAGJRmeoAAAAA9Noy6gAAAAAAAACCAAAAFXBlcm1pdC1YMTEtZm9yd2FyZGluZwAAAAAAAAAXcGVybWl0LWFnZW50LWZvcndhcmRpbmcAAAAAAAAAFnBlcm1pdC1wb3J0LWZvcndhcmRpbmcAAAAAAAAACnBlcm1pdC1wdHkAAAAAAAAADnBlcm1pdC11c2VyLXJjAAAAAAAAAAAAAAIXAAAAB3NzaC1yc2EAAAADAQABAAACAQC0WRHtxuxefSJhpIxGq4ibGFgwYnESPm8C3JFM88A1JJLoprenklrd7VJ+VH3Ov/bQwZwLyRU5dRmfR/SWTtIPWs7tToJVayKKDB+/qoXmM5ui/0CU2U4rCdQ6PdaCJdC7yFgpPL8WexjWN06+eSIKYz1AAXbx9rRv1iasslK/KUqtsqzVliagI6jl7FPO2GhRZMcso6LsZGgSxuYf/Lp0D/FcBU8GkeOo1Sx5xEt8H8bJcErtCe4Blb8JxcW6EXO3sReb4z+zcR07gumPgFITZ6hDA8sSNuvo/AlWg0IKTeZSwHHVknWdQqDJ0uczE837caBxyTZllDNIGkBjCIIOFzuTT76HfYc/7CTTGk07uaNkUFXKN79xDiFOX8JQ1ZZMZvGOTwWjuT9CqgdTvQRORbRWwOYv3MH8re9ykw3Ip6lrPifY7s6hOaAKry/nkGPMt40m1TdiW98MTIpooE7W+WXu96ax2l2OJvxX8QR7l+LFlKnkIEEJd/ItF1G22UmOjkVwNASTwza/hlY+8DoVvEmwum/nMgH2TwQT3bTQzF9s9DOJkH4d8p4Mw4gEDjNx0EgUFA91ysCAeUMQQyIvuR8HXXa+VcvhOOO5mmBcVhxJ3qUOJTyDBsT0932Zb4mNtkxdigoVxu+iiwk0vwtvKwGVDYdyMP5EAQeEIP1t0wAAAhQAAAAMcnNhLXNoYTItNTEyAAACAAIskD6OCWhvsEzV6U+gq1c1XH3In7YWlNQjPc4LaeRiDeVzUq2Wx/Cimf/7Azq95fbbO0h7x/M63uzu7Ui5hFkIB0ok6MocdU46qayF9K7i5ealdMU39bG5YwWGQUMBZUWe3y6aRCk0KWIBiFICOMFWkTqiGhUISwecRXPbC2TBXgFnmfsGPUJLn+829iuKF5kN+llN0FInYKdVYRPuMKy1SQ0NFgr6OSbgelK58cYYC3I+/0TuG1gwSEOGIHs2akvMwQJ2Z8AmZHj857m44NA2pdHpq411GqD/IGMDsSSt3MrG4D/gNaU7R7n3/7y5Lx92PCnUh95Q978/YIlsHnzW2t8LpP8PvT7NhRp0RPnvyCdeWrUrmNOC04DIwnxVlV+BOa2KpcEBoH40IOMPHKyA6TQPV9B29vuUMBXvDZtn2ECQ0/GQAQGfukgaQqPP8pkezOlfMPup8itA3y2aS63WodfTMy0jvNFHU3DPocl4rtiayXAXx/nuAGKb52mBQF6+nx7sVF1SKuii3lclJqFK66vSYlKtVvRqxaLl37LlBNqkG/jHp8yf4HGjvcRzAMPo5qw+92cU1Xc4DHEIwoUiecSQYVhG0DaCVujYLnZ79/2cS+YU0XjwUWbQlJvYrqh+7FngV2WraWkF+Sd1bxRdyuB5Hrw4tmdoKw6KWTAT user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519-cert.pub b/vendor/ssh-key/tests/examples/id_ed25519-cert.pub
 new file mode 100644
-index 0000000..4df4b8c
+index 00000000..4df4b8c8
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519-cert.pub
 @@ -0,0 +1 @@
 +ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAIAYkJPGaYen7NK8MwZwWmNAyRaFNsc86AU9NObU2cM2uAAAAILM+rvN+ot98qgEN796jTiQfZfG1KaT0PtFDJ/XFSqtiAAAAAAAAAAAAAAACAAAAB2VkMjU1MTkAAAAUAAAAEGhvc3QuZXhhbXBsZS5jb20AAAAAYkx3NwAAAAB8DuY3AAAAAAAAAAAAAAAAAAAAMwAAAAtzc2gtZWQyNTUxOQAAACCzPq7zfqLffKoBDe/eo04kH2XxtSmk9D7RQyf1xUqrYgAAAFMAAAALc3NoLWVkMjU1MTkAAABApVXBNiYPlPoa1BYH5G4NP9XtjTMZlm7HO5GdbLSvvAw5Vdob7Ka+23hB7isJKHYtzFGGSKXAqxp/Zi8REbCaAw== user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.3des-cbc.enc b/vendor/ssh-key/tests/examples/id_ed25519.3des-cbc.enc
 new file mode 100644
-index 0000000..e9d3be5
+index 00000000..e9d3be54
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.3des-cbc.enc
 @@ -0,0 +1,8 @@
@@ -24396,7 +24555,7 @@ index 0000000..e9d3be5
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.64cols b/vendor/ssh-key/tests/examples/id_ed25519.64cols
 new file mode 100644
-index 0000000..d81d248
+index 00000000..d81d2485
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.64cols
 @@ -0,0 +1,8 @@
@@ -24410,7 +24569,7 @@ index 0000000..d81d248
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.aes128-cbc.enc b/vendor/ssh-key/tests/examples/id_ed25519.aes128-cbc.enc
 new file mode 100644
-index 0000000..97b7cc7
+index 00000000..97b7cc76
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.aes128-cbc.enc
 @@ -0,0 +1,8 @@
@@ -24424,7 +24583,7 @@ index 0000000..97b7cc7
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.aes128-ctr.enc b/vendor/ssh-key/tests/examples/id_ed25519.aes128-ctr.enc
 new file mode 100644
-index 0000000..70bc12b
+index 00000000..70bc12bf
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.aes128-ctr.enc
 @@ -0,0 +1,8 @@
@@ -24438,7 +24597,7 @@ index 0000000..70bc12b
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.aes128-gcm.enc b/vendor/ssh-key/tests/examples/id_ed25519.aes128-gcm.enc
 new file mode 100644
-index 0000000..9135d3d
+index 00000000..9135d3d8
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.aes128-gcm.enc
 @@ -0,0 +1,9 @@
@@ -24453,7 +24612,7 @@ index 0000000..9135d3d
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.aes192-cbc.enc b/vendor/ssh-key/tests/examples/id_ed25519.aes192-cbc.enc
 new file mode 100644
-index 0000000..9b66f15
+index 00000000..9b66f156
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.aes192-cbc.enc
 @@ -0,0 +1,8 @@
@@ -24467,7 +24626,7 @@ index 0000000..9b66f15
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.aes192-ctr.enc b/vendor/ssh-key/tests/examples/id_ed25519.aes192-ctr.enc
 new file mode 100644
-index 0000000..5d0debe
+index 00000000..5d0debec
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.aes192-ctr.enc
 @@ -0,0 +1,8 @@
@@ -24481,7 +24640,7 @@ index 0000000..5d0debe
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.aes256-cbc.enc b/vendor/ssh-key/tests/examples/id_ed25519.aes256-cbc.enc
 new file mode 100644
-index 0000000..968e3ea
+index 00000000..968e3ea4
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.aes256-cbc.enc
 @@ -0,0 +1,8 @@
@@ -24495,7 +24654,7 @@ index 0000000..968e3ea
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.aes256-ctr.enc b/vendor/ssh-key/tests/examples/id_ed25519.aes256-ctr.enc
 new file mode 100644
-index 0000000..d0259bf
+index 00000000..d0259bfc
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.aes256-ctr.enc
 @@ -0,0 +1,8 @@
@@ -24509,7 +24668,7 @@ index 0000000..d0259bf
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.aes256-gcm.enc b/vendor/ssh-key/tests/examples/id_ed25519.aes256-gcm.enc
 new file mode 100644
-index 0000000..4e0299f
+index 00000000..4e0299fc
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.aes256-gcm.enc
 @@ -0,0 +1,9 @@
@@ -24524,7 +24683,7 @@ index 0000000..4e0299f
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.chacha20-poly1305.enc b/vendor/ssh-key/tests/examples/id_ed25519.chacha20-poly1305.enc
 new file mode 100644
-index 0000000..445e75e
+index 00000000..445e75eb
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.chacha20-poly1305.enc
 @@ -0,0 +1,9 @@
@@ -24539,7 +24698,7 @@ index 0000000..445e75e
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.ppk b/vendor/ssh-key/tests/examples/id_ed25519.ppk
 new file mode 100644
-index 0000000..33fdaf1
+index 00000000..33fdaf17
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.ppk
 @@ -0,0 +1,9 @@
@@ -24554,14 +24713,14 @@ index 0000000..33fdaf1
 +Private-MAC: 94140d0344fad6aa1bf7b71e9c93db11ccac8a232f8a51e11c024869d608c82d
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519.pub b/vendor/ssh-key/tests/examples/id_ed25519.pub
 new file mode 100644
-index 0000000..a8b77e5
+index 00000000..a8b77e53
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519.pub
 @@ -0,0 +1 @@
 +ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILM+rvN+ot98qgEN796jTiQfZfG1KaT0PtFDJ/XFSqti user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_ed25519_enc.ppk b/vendor/ssh-key/tests/examples/id_ed25519_enc.ppk
 new file mode 100644
-index 0000000..f3a9f56
+index 00000000..f3a9f569
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_ed25519_enc.ppk
 @@ -0,0 +1,14 @@
@@ -24581,7 +24740,7 @@ index 0000000..f3a9f56
 +Private-MAC: 52fd00d4ef47ebc506e4e709486c0c6bc0606e24fe2c6cb1b3d168f4da238a66
 diff --git a/vendor/ssh-key/tests/examples/id_opaque b/vendor/ssh-key/tests/examples/id_opaque
 new file mode 100644
-index 0000000..3c5abfd
+index 00000000..3c5abfd3
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_opaque
 @@ -0,0 +1,7 @@
@@ -24594,14 +24753,14 @@ index 0000000..3c5abfd
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_opaque.pub b/vendor/ssh-key/tests/examples/id_opaque.pub
 new file mode 100644
-index 0000000..0a0c148
+index 00000000..0a0c1484
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_opaque.pub
 @@ -0,0 +1 @@
 +name@example.com AAAAEG5hbWVAZXhhbXBsZS5jb20AAAAgiI8k7het/tAJHmfkhfuYRM/tYHLKwdBjkOQAX1AVtE8= comment@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_rsa_3072 b/vendor/ssh-key/tests/examples/id_rsa_3072
 new file mode 100644
-index 0000000..339f538
+index 00000000..339f5387
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_rsa_3072
 @@ -0,0 +1,38 @@
@@ -24645,7 +24804,7 @@ index 0000000..339f538
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_rsa_3072.ppk b/vendor/ssh-key/tests/examples/id_rsa_3072.ppk
 new file mode 100644
-index 0000000..51e2db7
+index 00000000..51e2db72
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_rsa_3072.ppk
 @@ -0,0 +1,36 @@
@@ -24687,7 +24846,7 @@ index 0000000..51e2db7
 +Private-MAC: 0af82982a74c03dfc50f53e31eddebbfedb306147d0579c069d86f3f384f8940
 diff --git a/vendor/ssh-key/tests/examples/id_rsa_3072.ppk2 b/vendor/ssh-key/tests/examples/id_rsa_3072.ppk2
 new file mode 100644
-index 0000000..7924f17
+index 00000000..7924f17e
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_rsa_3072.ppk2
 @@ -0,0 +1,36 @@
@@ -24729,14 +24888,14 @@ index 0000000..7924f17
 +Private-MAC: c74d3a1f3aa0e626832ef79c401fb93831a7c7f5
 diff --git a/vendor/ssh-key/tests/examples/id_rsa_3072.pub b/vendor/ssh-key/tests/examples/id_rsa_3072.pub
 new file mode 100644
-index 0000000..90a1428
+index 00000000..90a1428d
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_rsa_3072.pub
 @@ -0,0 +1 @@
 +ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCmjkeMm8k3JkNrf16eb5pG4bc77B6Mt3VN4saltsRV8vASpyWa/PlBgdaeldOaNJ5NK0gqU3KyiUNzHbdcc8572e7IUBDJS/rlaWARiSL4aos2VbNX0k56Z5zYp9m/bq5m9/mlb+PQkNBjIhimgpYNiq2TwBiYeA6tLb79cPtHA0cX5BLk/a5oUpLsiR4kI/f+Q98vVDKasKXXVh5YLkLobrruDB6er2A9fOcIUF0O4JCRLh/Dc161gE3fQrYTMQenbppZzfxrZfQ8YwLPvKjnqm+XRX+pbTtaJuj0EgTSzUK+EZxoSw8CNwiZpxrjwecTMVQ8w/srQmh4ABGuTqk0wP8HcI7hg+fpBv7kiejh5X/Oehxt+Puu85u9GVXb1a0av/vhJvUCBcuISvCA/z1wVJ0xdLhb1/ZiTDdTzyNbZQ0OQijzK+e1SlkNhp+3eGVZu3pNZvnTppwIXv3wg6kV1HodkWGgh1ayY7Buc52Z8okDYqvJat5CzOj5OaQNr/k= user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_rsa_3072_enc.ppk b/vendor/ssh-key/tests/examples/id_rsa_3072_enc.ppk
 new file mode 100644
-index 0000000..081f85e
+index 00000000..081f85e6
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_rsa_3072_enc.ppk
 @@ -0,0 +1,41 @@
@@ -24783,7 +24942,7 @@ index 0000000..081f85e
 +Private-MAC: 1922d95963690ea168d22290b7fcf19d021a0c105bf54258c0fb59d99f99ae66
 diff --git a/vendor/ssh-key/tests/examples/id_rsa_3072_enc.ppk2 b/vendor/ssh-key/tests/examples/id_rsa_3072_enc.ppk2
 new file mode 100644
-index 0000000..f918309
+index 00000000..f9183091
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_rsa_3072_enc.ppk2
 @@ -0,0 +1,36 @@
@@ -24825,7 +24984,7 @@ index 0000000..f918309
 +Private-MAC: 967a19c88c37946ddb771c48ab5ad0e82159b47f
 diff --git a/vendor/ssh-key/tests/examples/id_rsa_4096 b/vendor/ssh-key/tests/examples/id_rsa_4096
 new file mode 100644
-index 0000000..11d0f0a
+index 00000000..11d0f0a9
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_rsa_4096
 @@ -0,0 +1,49 @@
@@ -24880,63 +25039,63 @@ index 0000000..11d0f0a
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/id_rsa_4096-cert.pub b/vendor/ssh-key/tests/examples/id_rsa_4096-cert.pub
 new file mode 100644
-index 0000000..5b7f080
+index 00000000..5b7f0801
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_rsa_4096-cert.pub
 @@ -0,0 +1 @@
 +ssh-rsa-cert-v01@openssh.com AAAAHHNzaC1yc2EtY2VydC12MDFAb3BlbnNzaC5jb20AAAAgN1C5LY0DdJp9w6/4w9zr8W1MrjF3Wl5kt8s3N5G8ZkIAAAADAQABAAACAQC0WRHtxuxefSJhpIxGq4ibGFgwYnESPm8C3JFM88A1JJLoprenklrd7VJ+VH3Ov/bQwZwLyRU5dRmfR/SWTtIPWs7tToJVayKKDB+/qoXmM5ui/0CU2U4rCdQ6PdaCJdC7yFgpPL8WexjWN06+eSIKYz1AAXbx9rRv1iasslK/KUqtsqzVliagI6jl7FPO2GhRZMcso6LsZGgSxuYf/Lp0D/FcBU8GkeOo1Sx5xEt8H8bJcErtCe4Blb8JxcW6EXO3sReb4z+zcR07gumPgFITZ6hDA8sSNuvo/AlWg0IKTeZSwHHVknWdQqDJ0uczE837caBxyTZllDNIGkBjCIIOFzuTT76HfYc/7CTTGk07uaNkUFXKN79xDiFOX8JQ1ZZMZvGOTwWjuT9CqgdTvQRORbRWwOYv3MH8re9ykw3Ip6lrPifY7s6hOaAKry/nkGPMt40m1TdiW98MTIpooE7W+WXu96ax2l2OJvxX8QR7l+LFlKnkIEEJd/ItF1G22UmOjkVwNASTwza/hlY+8DoVvEmwum/nMgH2TwQT3bTQzF9s9DOJkH4d8p4Mw4gEDjNx0EgUFA91ysCAeUMQQyIvuR8HXXa+VcvhOOO5mmBcVhxJ3qUOJTyDBsT0932Zb4mNtkxdigoVxu+iiwk0vwtvKwGVDYdyMP5EAQeEIP1t0wAAAAAAAAAAAAAAAQAAAANyc2EAAAAAAAAAAGJHkAUAAAAA9NApBQAAAAAAAACCAAAAFXBlcm1pdC1YMTEtZm9yd2FyZGluZwAAAAAAAAAXcGVybWl0LWFnZW50LWZvcndhcmRpbmcAAAAAAAAAFnBlcm1pdC1wb3J0LWZvcndhcmRpbmcAAAAAAAAACnBlcm1pdC1wdHkAAAAAAAAADnBlcm1pdC11c2VyLXJjAAAAAAAAAAAAAAAzAAAAC3NzaC1lZDI1NTE5AAAAILM+rvN+ot98qgEN796jTiQfZfG1KaT0PtFDJ/XFSqtiAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEB5WnlZ0Gu6EX+BUDsyV0Ty/7iLsZ39LEe1v1nWKuqteIbgEt2MFwoenLpCyn83uKXqtc8HkeV0UJ0kpTZM1NQG user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_rsa_4096.pub b/vendor/ssh-key/tests/examples/id_rsa_4096.pub
 new file mode 100644
-index 0000000..0380560
+index 00000000..0380560f
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_rsa_4096.pub
 @@ -0,0 +1 @@
 +ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQC0WRHtxuxefSJhpIxGq4ibGFgwYnESPm8C3JFM88A1JJLoprenklrd7VJ+VH3Ov/bQwZwLyRU5dRmfR/SWTtIPWs7tToJVayKKDB+/qoXmM5ui/0CU2U4rCdQ6PdaCJdC7yFgpPL8WexjWN06+eSIKYz1AAXbx9rRv1iasslK/KUqtsqzVliagI6jl7FPO2GhRZMcso6LsZGgSxuYf/Lp0D/FcBU8GkeOo1Sx5xEt8H8bJcErtCe4Blb8JxcW6EXO3sReb4z+zcR07gumPgFITZ6hDA8sSNuvo/AlWg0IKTeZSwHHVknWdQqDJ0uczE837caBxyTZllDNIGkBjCIIOFzuTT76HfYc/7CTTGk07uaNkUFXKN79xDiFOX8JQ1ZZMZvGOTwWjuT9CqgdTvQRORbRWwOYv3MH8re9ykw3Ip6lrPifY7s6hOaAKry/nkGPMt40m1TdiW98MTIpooE7W+WXu96ax2l2OJvxX8QR7l+LFlKnkIEEJd/ItF1G22UmOjkVwNASTwza/hlY+8DoVvEmwum/nMgH2TwQT3bTQzF9s9DOJkH4d8p4Mw4gEDjNx0EgUFA91ysCAeUMQQyIvuR8HXXa+VcvhOOO5mmBcVhxJ3qUOJTyDBsT0932Zb4mNtkxdigoVxu+iiwk0vwtvKwGVDYdyMP5EAQeEIP1t0w== user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_sk_ecdsa_p256-cert.pub b/vendor/ssh-key/tests/examples/id_sk_ecdsa_p256-cert.pub
 new file mode 100644
-index 0000000..ec3a8c5
+index 00000000..ec3a8c5e
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_sk_ecdsa_p256-cert.pub
 @@ -0,0 +1 @@
 +sk-ecdsa-sha2-nistp256-cert-v01@openssh.com AAAAK3NrLWVjZHNhLXNoYTItbmlzdHAyNTYtY2VydC12MDFAb3BlbnNzaC5jb20AAAAguiTG3xznoyOCvoGoekia/u/JJZ51Hmy5fcHDBXA/atwAAAAIbmlzdHAyNTYAAABBBIELQJ2DgvaX1yQlKFokfWM2suuaCFI2qp0eJodHyg6O4ifxc3XpRKd1OS8dNYQtE/YjdXSrA+AOnMF5ns2Nkx4AAAAEc3NoOgAAAAAAAAAAAAAAAQAAABFzay1lY2RzYS1uaXN0cDI1NgAAAAAAAAAAYk3NggAAAAD01maCAAAAAAAAAIIAAAAVcGVybWl0LVgxMS1mb3J3YXJkaW5nAAAAAAAAABdwZXJtaXQtYWdlbnQtZm9yd2FyZGluZwAAAAAAAAAWcGVybWl0LXBvcnQtZm9yd2FyZGluZwAAAAAAAAAKcGVybWl0LXB0eQAAAAAAAAAOcGVybWl0LXVzZXItcmMAAAAAAAAAAAAAADMAAAALc3NoLWVkMjU1MTkAAAAgsz6u836i33yqAQ3v3qNOJB9l8bUppPQ+0UMn9cVKq2IAAABTAAAAC3NzaC1lZDI1NTE5AAAAQPv0I2T2ypcmZjff59v0lTUPllGxc+Cn5mACERgsHM9sSxsBq7WLiuzV+31JYh9B3CiavhI4Tl6CYGijdX1M4wo= user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_sk_ecdsa_p256.pub b/vendor/ssh-key/tests/examples/id_sk_ecdsa_p256.pub
 new file mode 100644
-index 0000000..0ffd6cd
+index 00000000..0ffd6cda
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_sk_ecdsa_p256.pub
 @@ -0,0 +1 @@
 +sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBIELQJ2DgvaX1yQlKFokfWM2suuaCFI2qp0eJodHyg6O4ifxc3XpRKd1OS8dNYQtE/YjdXSrA+AOnMF5ns2Nkx4AAAAEc3NoOg== user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_sk_ecdsa_p256_2.pub b/vendor/ssh-key/tests/examples/id_sk_ecdsa_p256_2.pub
 new file mode 100644
-index 0000000..887048f
+index 00000000..887048f7
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_sk_ecdsa_p256_2.pub
 @@ -0,0 +1 @@
 +sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBNdo6XfhTK080uz5UbGyOcNMo+R3nPXMBxurwH2M1bDtQYbDT6qBE7EdQGkcy/EJDXbzT0KlU9rROjcX+JsgtGAAAAAEc3NoOg== user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_sk_ed25519-cert.pub b/vendor/ssh-key/tests/examples/id_sk_ed25519-cert.pub
 new file mode 100644
-index 0000000..9c3d982
+index 00000000..9c3d9828
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_sk_ed25519-cert.pub
 @@ -0,0 +1 @@
 +sk-ssh-ed25519-cert-v01@openssh.com AAAAI3NrLXNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAIG/VTdX1zj24l7+wPGYDN/QPXBDyBjGwUj7wTk1vgC9iAAAAICFo/k5LU8863u66YC9eUO2170QduohPURkQnbLa/dczAAAABHNzaDoAAAAAAAAAAAAAAAEAAAAKc2stZWQyNTUxOQAAAAAAAAAAYk3NxAAAAAD01mbEAAAAAAAAAIIAAAAVcGVybWl0LVgxMS1mb3J3YXJkaW5nAAAAAAAAABdwZXJtaXQtYWdlbnQtZm9yd2FyZGluZwAAAAAAAAAWcGVybWl0LXBvcnQtZm9yd2FyZGluZwAAAAAAAAAKcGVybWl0LXB0eQAAAAAAAAAOcGVybWl0LXVzZXItcmMAAAAAAAAAAAAAADMAAAALc3NoLWVkMjU1MTkAAAAgsz6u836i33yqAQ3v3qNOJB9l8bUppPQ+0UMn9cVKq2IAAABTAAAAC3NzaC1lZDI1NTE5AAAAQFnv46uyvpzZFXBXGRkGEgp/HsMM4iYexEfU+rHJFi25s4RfVktxwJptE6QaUzm5TcZW9pyP8+DHkJp20QItuwg= user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_sk_ed25519.pub b/vendor/ssh-key/tests/examples/id_sk_ed25519.pub
 new file mode 100644
-index 0000000..13a791e
+index 00000000..13a791e0
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_sk_ed25519.pub
 @@ -0,0 +1 @@
 +sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAICFo/k5LU8863u66YC9eUO2170QduohPURkQnbLa/dczAAAABHNzaDo= user@example.com
 diff --git a/vendor/ssh-key/tests/examples/id_sk_ed25519_2.pub b/vendor/ssh-key/tests/examples/id_sk_ed25519_2.pub
 new file mode 100644
-index 0000000..696cf08
+index 00000000..696cf080
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/id_sk_ed25519_2.pub
 @@ -0,0 +1 @@
 +sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINSoElFleH+nN83FoLqqepJjN+y7Gs5lrn7qXjBqQZyuAAAABHNzaDo= user@example.com
 diff --git a/vendor/ssh-key/tests/examples/known_hosts b/vendor/ssh-key/tests/examples/known_hosts
 new file mode 100644
-index 0000000..09feefd
+index 00000000..09feefd5
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/known_hosts
 @@ -0,0 +1,34 @@
@@ -24976,7 +25135,7 @@ index 0000000..09feefd
 +@cert-authority *.example.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQC0WRHtxuxefSJhpIxGq4ibGFgwYnESPm8C3JFM88A1JJLoprenklrd7VJ+VH3Ov/bQwZwLyRU5dRmfR/SWTtIPWs7tToJVayKKDB+/qoXmM5ui/0CU2U4rCdQ6PdaCJdC7yFgpPL8WexjWN06+eSIKYz1AAXbx9rRv1iasslK/KUqtsqzVliagI6jl7FPO2GhRZMcso6LsZGgSxuYf/Lp0D/FcBU8GkeOo1Sx5xEt8H8bJcErtCe4Blb8JxcW6EXO3sReb4z+zcR07gumPgFITZ6hDA8sSNuvo/AlWg0IKTeZSwHHVknWdQqDJ0uczE837caBxyTZllDNIGkBjCIIOFzuTT76HfYc/7CTTGk07uaNkUFXKN79xDiFOX8JQ1ZZMZvGOTwWjuT9CqgdTvQRORbRWwOYv3MH8re9ykw3Ip6lrPifY7s6hOaAKry/nkGPMt40m1TdiW98MTIpooE7W+WXu96ax2l2OJvxX8QR7l+LFlKnkIEEJd/ItF1G22UmOjkVwNASTwza/hlY+8DoVvEmwum/nMgH2TwQT3bTQzF9s9DOJkH4d8p4Mw4gEDjNx0EgUFA91ysCAeUMQQyIvuR8HXXa+VcvhOOO5mmBcVhxJ3qUOJTyDBsT0932Zb4mNtkxdigoVxu+iiwk0vwtvKwGVDYdyMP5EAQeEIP1t0w== authority@example.com
 diff --git a/vendor/ssh-key/tests/examples/non_utf8_comment b/vendor/ssh-key/tests/examples/non_utf8_comment
 new file mode 100644
-index 0000000..c52a86f
+index 00000000..c52a86f9
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/non_utf8_comment
 @@ -0,0 +1,7 @@
@@ -24989,7 +25148,7 @@ index 0000000..c52a86f
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/padless_wonder b/vendor/ssh-key/tests/examples/padless_wonder
 new file mode 100644
-index 0000000..c351b4f
+index 00000000..c351b4fc
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/padless_wonder
 @@ -0,0 +1,8 @@
@@ -25003,7 +25162,7 @@ index 0000000..c351b4f
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/puttygen_overpadded b/vendor/ssh-key/tests/examples/puttygen_overpadded
 new file mode 100644
-index 0000000..56f1bfa
+index 00000000..56f1bfa1
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/puttygen_overpadded
 @@ -0,0 +1,8 @@
@@ -25017,7 +25176,7 @@ index 0000000..56f1bfa
 +-----END OPENSSH PRIVATE KEY-----
 diff --git a/vendor/ssh-key/tests/examples/sshsig_dsa_1024 b/vendor/ssh-key/tests/examples/sshsig_dsa_1024
 new file mode 100644
-index 0000000..c543d34
+index 00000000..c543d344
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/sshsig_dsa_1024
 @@ -0,0 +1,13 @@
@@ -25036,7 +25195,7 @@ index 0000000..c543d34
 +-----END SSH SIGNATURE-----
 diff --git a/vendor/ssh-key/tests/examples/sshsig_ecdsa_p256 b/vendor/ssh-key/tests/examples/sshsig_ecdsa_p256
 new file mode 100644
-index 0000000..99c3a82
+index 00000000..99c3a82e
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/sshsig_ecdsa_p256
 @@ -0,0 +1,7 @@
@@ -25049,7 +25208,7 @@ index 0000000..99c3a82
 +-----END SSH SIGNATURE-----
 diff --git a/vendor/ssh-key/tests/examples/sshsig_ecdsa_p384 b/vendor/ssh-key/tests/examples/sshsig_ecdsa_p384
 new file mode 100644
-index 0000000..b30edc2
+index 00000000..b30edc25
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/sshsig_ecdsa_p384
 @@ -0,0 +1,8 @@
@@ -25063,7 +25222,7 @@ index 0000000..b30edc2
 +-----END SSH SIGNATURE-----
 diff --git a/vendor/ssh-key/tests/examples/sshsig_ed25519 b/vendor/ssh-key/tests/examples/sshsig_ed25519
 new file mode 100644
-index 0000000..5ac3759
+index 00000000..5ac3759b
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/sshsig_ed25519
 @@ -0,0 +1,6 @@
@@ -25075,7 +25234,7 @@ index 0000000..5ac3759
 +-----END SSH SIGNATURE-----
 diff --git a/vendor/ssh-key/tests/examples/sshsig_rsa_3072 b/vendor/ssh-key/tests/examples/sshsig_rsa_3072
 new file mode 100644
-index 0000000..7ce19aa
+index 00000000..7ce19aa4
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/sshsig_rsa_3072
 @@ -0,0 +1,19 @@
@@ -25100,7 +25259,7 @@ index 0000000..7ce19aa
 +-----END SSH SIGNATURE-----
 diff --git a/vendor/ssh-key/tests/examples/sshsig_sk_ed25519 b/vendor/ssh-key/tests/examples/sshsig_sk_ed25519
 new file mode 100644
-index 0000000..636deb5
+index 00000000..636deb57
 --- /dev/null
 +++ b/vendor/ssh-key/tests/examples/sshsig_sk_ed25519
 @@ -0,0 +1,7 @@
@@ -25113,7 +25272,7 @@ index 0000000..636deb5
 +-----END SSH SIGNATURE-----
 diff --git a/vendor/ssh-key/tests/known_hosts.rs b/vendor/ssh-key/tests/known_hosts.rs
 new file mode 100644
-index 0000000..0901484
+index 00000000..09014847
 --- /dev/null
 +++ b/vendor/ssh-key/tests/known_hosts.rs
 @@ -0,0 +1,75 @@
@@ -25194,7 +25353,7 @@ index 0000000..0901484
 +}
 diff --git a/vendor/ssh-key/tests/private_key.rs b/vendor/ssh-key/tests/private_key.rs
 new file mode 100644
-index 0000000..30d3357
+index 00000000..30d33570
 --- /dev/null
 +++ b/vendor/ssh-key/tests/private_key.rs
 @@ -0,0 +1,760 @@
@@ -25960,7 +26119,7 @@ index 0000000..30d3357
 +}
 diff --git a/vendor/ssh-key/tests/public_key.rs b/vendor/ssh-key/tests/public_key.rs
 new file mode 100644
-index 0000000..3e77739
+index 00000000..3e777393
 --- /dev/null
 +++ b/vendor/ssh-key/tests/public_key.rs
 @@ -0,0 +1,456 @@
@@ -26422,10 +26581,10 @@ index 0000000..3e77739
 +}
 diff --git a/vendor/ssh-key/tests/scratch/.gitkeep b/vendor/ssh-key/tests/scratch/.gitkeep
 new file mode 100644
-index 0000000..e69de29
+index 00000000..e69de29b
 diff --git a/vendor/ssh-key/tests/sshsig.rs b/vendor/ssh-key/tests/sshsig.rs
 new file mode 100644
-index 0000000..2b0ae63
+index 00000000..2b0ae637
 --- /dev/null
 +++ b/vendor/ssh-key/tests/sshsig.rs
 @@ -0,0 +1,341 @@
@@ -26771,7 +26930,7 @@ index 0000000..2b0ae63
 +    );
 +}
 diff --git a/vendor/tokio/src/runtime/scheduler/multi_thread/worker.rs b/vendor/tokio/src/runtime/scheduler/multi_thread/worker.rs
-index 7a1b881..e6786f2 100644
+index 7a1b8810..e6786f24 100644
 --- a/vendor/tokio/src/runtime/scheduler/multi_thread/worker.rs
 +++ b/vendor/tokio/src/runtime/scheduler/multi_thread/worker.rs
 @@ -1603,7 +1603,8 @@ fn with_current<R>(f: impl FnOnce(Option<&Context>) -> R) -> R {
